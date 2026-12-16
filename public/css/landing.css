@@ -74,14 +74,15 @@ body:has(.chest-text:not(:placeholder-shown)) {
   --tshirt-size: 364vw;
 
   /* Chest position within the 900×900 tshirt asset. Measured from the
-     red guide rectangle in the current asset: centre (443, 243.5),
-     size 196×49, so 49.22% x × 27.06% y, 21.78% wide. The whole shirt
-     silhouette in this asset sits ~11px left of the asset centre, so
-     chest-left is just under 50%. Font-size matches the intro headline
-     so "Type" / typed content on the shirt reads at exactly the same
-     scale as "Talk some sh*rt" did in the intro. */
+     red guide rectangle in the current (recentred) asset: centre
+     (449.5, 243.5) = 49.94% x × 27.06% y, width 21.67%. Guide is now
+     essentially dead-centre, so chest-left rounds back to 50%. Shirt
+     silhouette bbox is ~4.5px left of centre — within tolerance.
+     Font-size matches the intro headline so "Type" / typed content on
+     the shirt reads at exactly the same scale as "Talk some sh*rt" did
+     in the intro. */
   --chest-top: 27%;
-  --chest-left: 49.22%;
+  --chest-left: 50%;
   --chest-width: 22%;
   --chest-font-size: var(--intro-headline-size);
 }
