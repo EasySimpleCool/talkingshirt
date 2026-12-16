@@ -24,6 +24,22 @@ body {
   --output-color-on-accent: var(--output-color-def-on-accent);
 }
 
+/* The token file exposes [data-displaymode="…"] on :root only, which
+   pins the whole page. These rules extend the same selector to any
+   element, so a subtree can lock to one display mode independently of
+   the OS preference and the rest of the page. Used on .stage because
+   the shirt asset is always black and the on-shirt text must stay
+   white regardless of the OS theme. */
+[data-displaymode="light"] {
+  --modify-displaymode-color-fg: var(--input-color-black);
+  --modify-displaymode-color-bg: var(--input-color-white);
+}
+
+[data-displaymode="dark"] {
+  --modify-displaymode-color-fg: var(--input-color-white);
+  --modify-displaymode-color-bg: var(--input-color-black);
+}
+
 /* TODO: placeholder — replace with motion/* from CDN once shipped. */
 :root {
   --motion-slide-dur: 1000ms;
