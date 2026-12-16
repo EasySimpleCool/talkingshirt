@@ -45,6 +45,11 @@ body:has(.chest-text:not(:placeholder-shown)) {
   --intro-rise-ms: 500ms;
   --intro-arrive-ms: 200ms;
 
+  /* Placeholder "Click and type" typewriter after the intro delete +
+     settle. 14 chars → steps(14) gives one glyph per mechanical step. */
+  --intro-placeholder-chars: 14;
+  --intro-placeholder-ms: 400ms;
+
   /* Easings ported from the original JS.
      easeOutQuart drove the shirt rise and the colour/cursor lerps in
      render() — it's the "snappy" ease, 68% of the motion done in the
@@ -169,10 +174,11 @@ body:has(.chest-text:not(:placeholder-shown)) {
      something to hang from during the blank hold. */
   min-height: 1em;
   min-width: 1px;
-  /* During 2→3 the shirt rises into view behind the headline, so the
-     text flips from fg (readable on page bg) to bg (readable on the dark
-     shirt) over the same 400ms window. Then a tiny hide snaps it off
-     at end-of-delete. */
+  /* Colour journey across the three phases:
+     - Solid fg (black) through the "Talk some sh*rt" type-in / hold.
+     - fg → bg (white) during 2→3 as the shirt rises in behind.
+     - bg → grey (45% bg) during the placeholder type-in so
+       "Click and type" reads as a native-looking placeholder. */
   animation:
     intro-headline-colour-flip var(--intro-clear-ms)
       var(--intro-ease-out-quart)
@@ -180,10 +186,11 @@ body:has(.chest-text:not(:placeholder-shown)) {
         var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms)
       )
       forwards,
-    intro-headline-hide 100ms linear
+    intro-headline-colour-grey var(--intro-placeholder-ms)
+      var(--intro-ease-out-quart)
       calc(
         var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms) +
-          var(--intro-clear-ms)
+          var(--intro-clear-ms) + var(--intro-settle-ms)
       )
       forwards;
 }
@@ -194,8 +201,18 @@ body:has(.chest-text:not(:placeholder-shown)) {
   }
 }
 
+@keyframes intro-headline-colour-grey {
+  to {
+    color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
+  }
+}
+
 .intro-headline::before {
   content: "";
+  /* Three content phases on the same pseudo: type "Talk some sh*rt",
+     delete back to empty, then type the "Click and type" placeholder.
+     The pseudo stays visible as the placeholder — intro-align only
+     disappears once the user types a real character (see hide rule). */
   animation:
     intro-type-in var(--intro-type-ms) var(--intro-ease-out-quart)
       var(--intro-blank-ms) forwards,
@@ -203,30 +220,54 @@ body:has(.chest-text:not(:placeholder-shown)) {
       calc(
         var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms)
       )
+      forwards,
+    intro-placeholder-type-in var(--intro-placeholder-ms)
+      steps(var(--intro-placeholder-chars), end)
+      calc(
+        var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms) +
+          var(--intro-clear-ms) + var(--intro-settle-ms)
+      )
       forwards;
 }
 
-/* Blinking cursor at the trailing edge of the typewriter — matches the
-   original's .cursor overlay. Inline-block so it flows right after the
-   ::before text; background: currentColor inherits the headline's
-   current colour (so the cursor goes through the same dark→light flip
-   the text does during delete). The 1s steps(1) blink is the classic
-   typewriter cadence; the outer .intro-headline's hide animation at
-   end-of-delete takes the cursor down with it via opacity/visibility. */
+/* Blinking cursor at the trailing edge of the typewriter. Starts as fg
+   (black) so it's visible during "Talk some sh*rt" on the page bg, then
+   flips to bg (white) during 2→3 so it stays visible on the shirt.
+   Doesn't follow the text's later fade to grey — it reads as a crisp
+   white caret against the grey placeholder. */
 .intro-headline::after {
   content: "";
   display: inline-block;
   width: 0.06em;
   height: 0.85em;
-  background: currentColor;
+  background: var(--output-color-fg);
   margin-left: 0.06em;
   vertical-align: -0.05em;
-  animation: intro-cursor-blink 1s steps(1) infinite;
+  animation:
+    intro-cursor-blink 1s steps(1) infinite,
+    intro-cursor-flip var(--intro-clear-ms) var(--intro-ease-out-quart)
+      calc(
+        var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms)
+      )
+      forwards;
 }
 
 @keyframes intro-cursor-blink {
   0%, 50% { opacity: 1; }
   50.01%, 100% { opacity: 0; }
+}
+
+@keyframes intro-cursor-flip {
+  to {
+    background: var(--output-color-bg);
+  }
+}
+
+/* Once the user types a real character the overlay is done — the real
+   input takes over. :has() on .stage so the hide chain doesn't leak
+   outside the stage. */
+.stage:has(.chest-text:not(:placeholder-shown)) .intro-align {
+  display: none;
 }
 
 /* One keyframe per character step of "Talk some sh*rt" (15 chars, 16
@@ -271,11 +312,24 @@ body:has(.chest-text:not(:placeholder-shown)) {
   100%   { content: ""; }
 }
 
-@keyframes intro-headline-hide {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
+/* One keyframe per character of "Click and type" (14 chars, 15 states).
+   Equal 7.143% spacing; steps(14) timing-fn snaps between them. */
+@keyframes intro-placeholder-type-in {
+  0%      { content: ""; }
+  7.143%  { content: "C"; }
+  14.286% { content: "Cl"; }
+  21.429% { content: "Cli"; }
+  28.571% { content: "Clic"; }
+  35.714% { content: "Click"; }
+  42.857% { content: "Click "; }
+  50%     { content: "Click a"; }
+  57.143% { content: "Click an"; }
+  64.286% { content: "Click and"; }
+  71.429% { content: "Click and "; }
+  78.571% { content: "Click and t"; }
+  85.714% { content: "Click and ty"; }
+  92.857% { content: "Click and typ"; }
+  100%    { content: "Click and type"; }
 }
 
 /* ------------------------------ T-shirt rise -----------------------------
@@ -387,21 +441,19 @@ body:has(.chest-text:not(:placeholder-shown)) {
     forwards;
 }
 
-/* Native placeholder: same font/weight/size as typed text, faded to
-   45% so it still reads as placeholder. opacity:1 overrides Firefox's
-   default 0.54 dim. */
+/* Native placeholder (just a space, so :placeholder-shown matches an
+   empty input — that gates the footer and the intro-align hide). The
+   actual "Click and type" copy is drawn by .intro-headline::before
+   on top, so the native version stays invisible. */
 .chest-text::placeholder {
-  color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
-  -webkit-text-fill-color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
-  opacity: 1;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
-/* Hide the native caret while the placeholder is showing. With the
-   input centre-aligned, a focused empty input would otherwise show a
-   big caret right behind the "T" — iOS in particular renders it very
-   thick. The caret comes back automatically the moment the user types
-   a real character (caret-color default inherits from the base rule
-   above). */
+/* Hide the native caret while the placeholder is showing. The intro
+   overlay provides its own blinking cursor; a second caret behind it
+   would just double up. Caret returns the moment :placeholder-shown
+   flips off (user typed a character). */
 .chest-text:placeholder-shown {
   caret-color: transparent;
 }
