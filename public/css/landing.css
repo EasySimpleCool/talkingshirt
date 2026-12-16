@@ -263,11 +263,14 @@ body:has(.chest-text:not(:placeholder-shown)) {
   }
 }
 
-/* Once the user types a real character the overlay is done — the real
-   input takes over. :has() on .stage so the hide chain doesn't leak
-   outside the stage. */
+/* Once the user types a real character the overlay is hidden. Using
+   visibility:hidden (not display:none) so the pseudo-animations stay
+   parked at their end state while the overlay is off-screen — if the
+   user deletes everything back to empty, the overlay reappears already
+   at "Click and type" instead of replaying "Talk some sh*rt" from the
+   top (which is what Chrome does when an element toggles display). */
 .stage:has(.chest-text:not(:placeholder-shown)) .intro-align {
-  display: none;
+  visibility: hidden;
 }
 
 /* One keyframe per character step of "Talk some sh*rt" (15 chars, 16
