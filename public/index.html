@@ -28,6 +28,18 @@
     />
     <link rel="stylesheet" href="/css/main.css" />
     <link rel="stylesheet" href="/css/landing.css" />
+    <script>
+      // One-shot: on the first keystroke in the chest input, mark the
+      // stage as .has-typed so the CSS can suppress the "Talk some sh*rt"
+      // intro-replay on subsequent delete-to-empty transitions. Pure CSS
+      // can't detect this on its own — :user-invalid only fires on blur.
+      document.addEventListener("DOMContentLoaded", () => {
+        const input = document.querySelector(".chest-text");
+        const stage = document.querySelector(".stage");
+        if (!input || !stage) return;
+        input.addEventListener("input", () => stage.classList.add("has-typed"), { once: true });
+      });
+    </script>
   </head>
   <body>
     <!-- CSS-only About panel toggle. Hidden checkbox drives .about-open state
