@@ -8,6 +8,22 @@ body {
   color: var(--output-color-fg);
 }
 
+/* The external tokens file exports --output-color-def-* (one per active
+   display mode). The project consumes shorter names everywhere
+   (--output-color-bg, -fg, -faint, …); these aliases make those names
+   resolve. Without them, every `color: var(--output-color-bg)` is an
+   invalid declaration that silently falls back to inherited text colour
+   — which is why the intro colour-flip and the chest cursor were
+   rendering black instead of white. */
+:root {
+  --output-color-bg: var(--output-color-def-bg);
+  --output-color-fg: var(--output-color-def-fg);
+  --output-color-fg-alt: var(--output-color-def-fg-alt);
+  --output-color-faint: var(--output-color-def-faint);
+  --output-color-accent: var(--output-color-def-accent);
+  --output-color-on-accent: var(--output-color-def-on-accent);
+}
+
 /* TODO: placeholder — replace with motion/* from CDN once shipped. */
 :root {
   --motion-slide-dur: 1000ms;
