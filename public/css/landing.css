@@ -73,14 +73,15 @@ body:has(.chest-text:not(:placeholder-shown)) {
      centre) anchors to stage centre. */
   --tshirt-size: 364vw;
 
-  /* Chest position within the square tshirt asset. Measured from the red
-     guide rectangle in docs/tshirt-align.png (centre 50.2%,27.1%, size
-     21.8%×5.4% of the 900×900 image). Font-size matches the intro
-     headline so "Type" / typed content on the shirt reads at exactly the
-     same scale as "Talk some sh*rt" did — the two phases now read as
-     one object just at different states. */
+  /* Chest position within the 900×900 tshirt asset. Measured from the
+     red guide rectangle in the current asset: centre (443, 243.5),
+     size 196×49, so 49.22% x × 27.06% y, 21.78% wide. The whole shirt
+     silhouette in this asset sits ~11px left of the asset centre, so
+     chest-left is just under 50%. Font-size matches the intro headline
+     so "Type" / typed content on the shirt reads at exactly the same
+     scale as "Talk some sh*rt" did in the intro. */
   --chest-top: 27%;
-  --chest-left: 50%;
+  --chest-left: 49.22%;
   --chest-width: 22%;
   --chest-font-size: var(--intro-headline-size);
 }
