@@ -354,13 +354,17 @@ body:has(.chest-text:not(:placeholder-shown)) {
 /* Flex row so the ::before ("Type" placeholder) and ::after (cursor)
    sit side-by-side and centre as a group. The <input> inside is taken
    out of this flow by position:absolute so it still spans the full
-   chest width for typing. */
+   chest width for typing. min-height keeps the box at least one line
+   tall even when the pseudos get `content: ""` on type (otherwise the
+   container collapses to 0 and the absolute input, sized via inset:0,
+   collapses with it — typed text has nowhere to render). */
 .chest-text-container {
   position: absolute;
   top: var(--chest-top);
   left: var(--chest-left);
   transform: translate(-50%, -50%);
   width: var(--chest-width);
+  min-height: calc(var(--chest-font-size) * 1.2);
   text-align: center;
   cursor: text;
   display: flex;
