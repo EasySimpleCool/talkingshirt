@@ -57,11 +57,13 @@ body {
      line width. Capped at 72px so it doesn't dominate on desktop. */
   --intro-headline-size: clamp(28px, 10vw, 72px);
 
-  /* Edge-to-edge of the viewport width — matches the Centered mock
-     where the shirt dominates and its bottom extends past the visible
-     stage. No cqh cap: on shorter viewports the shirt simply overflows
-     the stage vertically (stage overflow:hidden clips it). */
-  --tshirt-size: 100vw;
+  /* The tshirt.png asset is a 900×900 canvas with ~6% transparent
+     padding on each side — the visible shirt silhouette fills ~88% of
+     the asset width. So a 100vw container renders the visible shirt at
+     only ~88vw (with white margins), not edge-to-edge like the mock.
+     115vw container → visible shirt ≈ 100vw. Stage overflow:hidden
+     catches the overflow on each side. */
+  --tshirt-size: 115vw;
 
   /* Chest position within the square tshirt asset. Measured from the red
      guide rectangle in docs/tshirt-align.png (centre 50.2%,27.1%, size 21.8%×
