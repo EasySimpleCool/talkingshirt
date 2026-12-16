@@ -507,24 +507,37 @@ body:has(.chest-text:not(:placeholder-shown)) {
    following siblings of the #aboutOpen checkbox at the top of <body>, which
    is what the ~ chain needs. */
 
-.order-form .stage,
-.order-form .footer-slider {
+/* Stage and footer transitions are split: the about panel is a big
+   page-wide translateX and reads better at --motion-slide-dur (1s);
+   the footer drawer is a small fixed-bar translateY and wants
+   --motion-drawer-dur (300ms) to feel like a drawer, not a slow swipe. */
+.order-form .stage {
   transition:
     transform var(--motion-slide-dur) var(--motion-ease),
     opacity var(--motion-fade-dur) var(--motion-ease);
 }
 
-/* Footer (size + order button) stays hidden until the chest input has
-   real content. The native placeholder on .chest-text is a single space
-   so :placeholder-shown matches an empty input; :not(:placeholder-shown)
-   is the "user typed at least one character" state. */
+.order-form .footer-slider {
+  transition:
+    transform var(--motion-drawer-dur) var(--motion-ease),
+    opacity var(--motion-fade-dur) var(--motion-ease);
+}
+
+/* Footer (size + order button) stays parked below the viewport until
+   the chest input has real content. The native placeholder on
+   .chest-text is a single space so :placeholder-shown matches an empty
+   input; :not(:placeholder-shown) is the "user typed at least one
+   character" state. translateY(100%) pushes the fixed bar fully off
+   the bottom; translateY(0) slides it back in. */
 .order-form .footer-slider {
   opacity: 0;
+  transform: translateY(100%);
   pointer-events: none;
 }
 
 .order-form:has(.chest-text:not(:placeholder-shown)) .footer-slider {
   opacity: 1;
+  transform: translateY(0);
   pointer-events: auto;
 }
 
