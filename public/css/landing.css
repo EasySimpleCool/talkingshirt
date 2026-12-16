@@ -139,7 +139,12 @@ body {
   transform: translate(-50%, -50%);
   font-size: var(--intro-headline-size);
   font-weight: 700;
-  color: var(--output-color-fg);
+  /* Placeholder grey on the page bg — 45% of fg, same ratio the chest
+     "Type" uses on the shirt. Both read as "this is a prompt, not real
+     content" in their respective contexts. Colour-flip animation below
+     transitions this to bg (white) during the delete phase so it stays
+     readable as the dark shirt rises in behind it. */
+  color: color-mix(in srgb, var(--output-color-fg) 45%, transparent);
   /* pre keeps trailing spaces in the animated content: values from
      collapsing, so "Talk " (with a real space at the end) renders wider
      than "Talk" as it should during typing. */
