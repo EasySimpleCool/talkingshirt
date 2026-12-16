@@ -57,13 +57,13 @@ body {
      line width. Capped at 72px so it doesn't dominate on desktop. */
   --intro-headline-size: clamp(28px, 10vw, 72px);
 
-  /* The tshirt.png asset is a 900×900 canvas with ~6% transparent
-     padding on each side — the visible shirt silhouette fills ~88% of
-     the asset width. So a 100vw container renders the visible shirt at
-     only ~88vw (with white margins), not edge-to-edge like the mock.
-     115vw container → visible shirt ≈ 100vw. Stage overflow:hidden
-     catches the overflow on each side. */
-  --tshirt-size: 115vw;
+  /* Sized so the asset's red chest guide (22% of asset width) fills
+     ~80% of the viewport. 80vw / 22% ≈ 364vw. The shirt then dwarfs
+     the viewport — most of its sleeves/body sit off-stage — but the
+     chest area is prominent, matching the "red square at 80%" target.
+     Shirt is translated below so the chest (not the shirt's geometric
+     centre) anchors to stage centre. */
+  --tshirt-size: 364vw;
 
   /* Chest position within the square tshirt asset. Measured from the red
      guide rectangle in docs/tshirt-align.png (centre 50.2%,27.1%, size
@@ -133,7 +133,10 @@ body {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
+  /* Translate up by --chest-top instead of -50% so the chest row inside
+     this box (at top: --chest-top) lands on stage centre, matching the
+     shirt's anchoring below. */
+  transform: translate(-50%, calc(-1 * var(--chest-top)));
   width: var(--tshirt-size);
   aspect-ratio: 1 / 1;
   pointer-events: none;
@@ -282,16 +285,17 @@ body {
 
 /* Positioned absolutely inside the stage — same approach as .intro-align
    — so the shirt sits at --tshirt-size regardless of the stage's flex
-   padding and section data attributes. Trying to keep it in the flex
-   flow meant it inherited the section's horizontal padding as a size
-   constraint and shrank. */
+   padding. Translated vertically by --chest-top (not -50%) so the
+   shirt's chest row lands on stage centre, not its geometric middle.
+   This keeps the chest visible even when the container dwarfs the
+   viewport. */
 .tshirt-container {
   position: absolute;
   top: 50%;
   left: 50%;
   width: var(--tshirt-size);
   aspect-ratio: 1 / 1;
-  transform: translate(-50%, calc(-50% + 10%));
+  transform: translate(-50%, calc(-1 * var(--chest-top) + 10%));
   opacity: 0;
   container-type: inline-size;
   /* Starts at the beginning of the 2→3 delete phase so the shirt rises
@@ -305,15 +309,15 @@ body {
     forwards;
 }
 
-/* Rises ~10% of the shirt box with an opacity fade. The translate keeps
-   the -50%/-50% centering offset; the rise distance is layered on top. */
+/* Rises 10% of the shirt box with an opacity fade. Translate preserves
+   the chest-anchor offset; the 10% rise is layered on top. */
 @keyframes intro-shirt-rise {
   0% {
-    transform: translate(-50%, calc(-50% + 10%));
+    transform: translate(-50%, calc(-1 * var(--chest-top) + 10%));
     opacity: 0;
   }
   100% {
-    transform: translate(-50%, -50%);
+    transform: translate(-50%, calc(-1 * var(--chest-top)));
     opacity: 1;
   }
 }
@@ -544,5 +548,43 @@ body {
   transform: translateX(-100vw);
   opacity: 0;
   pointer-events: none;
+}
+
+/* ========== Dev-only alignment guides (remove before shipping) ===========
+   - Two 10vw semi-transparent red bars pinned to the left/right of the
+     stage, so the viewport edges are always visible against the shirt.
+   - A thin red line at the vertical centre of the shirt container, so
+     the geometric middle of the shirt (not the chest row) is marked. */
+
+.stage::before,
+.stage::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10vw;
+  background: rgba(255, 0, 0, 0.18);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.stage::before {
+  left: 0;
+}
+
+.stage::after {
+  right: 0;
+}
+
+.tshirt-container::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(255, 0, 0, 0.6);
+  pointer-events: none;
+  z-index: 10;
 }
 
