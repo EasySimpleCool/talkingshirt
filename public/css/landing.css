@@ -66,15 +66,15 @@ body {
   --tshirt-size: 115vw;
 
   /* Chest position within the square tshirt asset. Measured from the red
-     guide rectangle in docs/tshirt-align.png (centre 50.2%,27.1%, size 21.8%×
-     5.4% of the 900×900 image). Font-size is tuned so the 12-character
-     max ("Refrigerator") fills ~90% of the box width in Inter Bold, and
-     cap height sits ~60% of the box height — matching the print-area
-     reference. */
+     guide rectangle in docs/tshirt-align.png (centre 50.2%,27.1%, size
+     21.8%×5.4% of the 900×900 image). Font-size matches the intro
+     headline so "Type" / typed content on the shirt reads at exactly the
+     same scale as "Talk some sh*rt" did — the two phases now read as
+     one object just at different states. */
   --chest-top: 27%;
   --chest-left: 50%;
   --chest-width: 22%;
-  --chest-font-size: 3.8cqi;
+  --chest-font-size: var(--intro-headline-size);
 }
 
 .visually-hidden {
