@@ -57,12 +57,11 @@ body {
      line width. Capped at 72px so it doesn't dominate on desktop. */
   --intro-headline-size: clamp(28px, 10vw, 72px);
 
-  /* Shirt fills the viewport width on portrait phones (so it reads as
-     the dominant visual the mock is going for), capped by the stage
-     height on landscape and short viewports so it never crops its own
-     chest off. 100cqw and 100cqh are relative to .stage, which is the
-     area between header and footer. */
-  --tshirt-size: min(100vw, 100cqh);
+  /* Edge-to-edge of the viewport width — matches the Centered mock
+     where the shirt dominates and its bottom extends past the visible
+     stage. No cqh cap: on shorter viewports the shirt simply overflows
+     the stage vertically (stage overflow:hidden clips it). */
+  --tshirt-size: 100vw;
 
   /* Chest position within the square tshirt asset. Measured from the red
      guide rectangle in docs/tshirt-align.png (centre 50.2%,27.1%, size 21.8%×
