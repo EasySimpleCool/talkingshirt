@@ -268,14 +268,36 @@ body:has(.chest-text:not(:placeholder-shown)) {
   }
 }
 
-/* Once the user types a real character the overlay is hidden. Using
-   visibility:hidden (not display:none) so the pseudo-animations stay
-   parked at their end state while the overlay is off-screen — if the
-   user deletes everything back to empty, the overlay reappears already
-   at "Click and type" instead of replaying "Talk some sh*rt" from the
-   top (which is what Chrome does when an element toggles display). */
+/* Once the user types a real character the overlay is removed from the
+   render tree so the animations stop running behind the typed input. */
 .stage:has(.chest-text:not(:placeholder-shown)) .intro-align {
-  visibility: hidden;
+  display: none;
+}
+
+/* When the user deletes everything back to empty, display:none drops
+   and the overlay re-renders — which restarts every CSS animation on
+   it, including the "Talk some sh*rt" intro. We don't want the whole
+   intro again, only the "Click and type" placeholder to retype.
+
+   :user-invalid matches a required field that's empty AFTER the user
+   has interacted with it — exactly the post-delete state (and crucially
+   false on initial load, when :placeholder-shown is also true but the
+   full intro should still play). We use it to override the headline
+   and pseudo animations with just the placeholder phase at a short
+   100ms delay instead of the original 1900ms. */
+.stage:has(.chest-text:user-invalid) .intro-headline {
+  color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
+  animation: none;
+}
+
+.stage:has(.chest-text:user-invalid) .intro-headline::before {
+  animation: intro-placeholder-type-in var(--intro-placeholder-ms)
+    steps(var(--intro-placeholder-chars), end) 100ms forwards;
+}
+
+.stage:has(.chest-text:user-invalid) .intro-headline::after {
+  background: var(--output-color-bg);
+  animation: intro-cursor-blink 1s steps(1) infinite;
 }
 
 /* One keyframe per character step of "Talk some sh*rt" (15 chars, 16
