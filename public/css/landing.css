@@ -424,6 +424,11 @@ body:has(.chest-text:not(:placeholder-shown)) {
   position: absolute;
   inset: 0;
   color: var(--output-color-bg);
+  /* WebKit has its own -webkit-text-fill-color default on <input> that
+     wins over `color`, so typed text shows up as the UA text colour
+     (black) even when `color` is set to white. Pin both so Safari/iOS
+     renders the typed glyphs white against the dark shirt. */
+  -webkit-text-fill-color: var(--output-color-bg);
   font-size: var(--chest-font-size);
   font-weight: 700;
   line-height: normal;
