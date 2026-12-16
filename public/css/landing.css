@@ -396,6 +396,16 @@ body:has(.chest-text:not(:placeholder-shown)) {
   opacity: 1;
 }
 
+/* Hide the native caret while the placeholder is showing. With the
+   input centre-aligned, a focused empty input would otherwise show a
+   big caret right behind the "T" — iOS in particular renders it very
+   thick. The caret comes back automatically the moment the user types
+   a real character (caret-color default inherits from the base rule
+   above). */
+.chest-text:placeholder-shown {
+  caret-color: transparent;
+}
+
 @keyframes intro-input-arrive {
   0% {
     opacity: 0;
