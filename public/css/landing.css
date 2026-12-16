@@ -11,10 +11,14 @@ body {
 /* Body reserves space for the fixed header always, and for the fixed
    footer only when it's visible. The footer appears when the chest
    input has real content (:not(:placeholder-shown)); until then the
-   stage (flex:1) expands into the bottom. When a mobile keyboard
-   opens, the viewport meta's interactive-widget=resizes-content
-   shrinks the layout viewport, so min-height:100vh + flex:1 adapts
-   without extra work. */
+   stage (flex:1) expands into the bottom. padding-bottom is
+   transitioned on the same drawer timing as the footer slide, so the
+   stage-shrink and the footer-slide happen in sync — no instant white
+   gap appearing before the footer arrives.
+
+   On mobile the viewport meta's interactive-widget=resizes-content
+   shrinks the layout viewport when the keyboard opens, so
+   min-height:100vh + flex:1 adapts without extra work. */
 body {
   display: flex;
   flex-direction: column;
@@ -22,6 +26,7 @@ body {
   padding-bottom: 0;
   min-height: 100vh;
   box-sizing: border-box;
+  transition: padding-bottom var(--motion-drawer-dur) var(--motion-ease);
 }
 
 body:has(.chest-text:not(:placeholder-shown)) {
