@@ -8,16 +8,24 @@ body {
   height: 100%;
 }
 
-/* Body reserves space for the fixed header (top) and footer (bottom) so
-   the middle .stage section owns everything in between. Header and footer
-   heights come from the design tokens. */
+/* Body reserves space for the fixed header always, and for the fixed
+   footer only when it's visible. The footer appears when the chest
+   input has real content (:not(:placeholder-shown)); until then the
+   stage (flex:1) expands into the bottom. When a mobile keyboard
+   opens, the viewport meta's interactive-widget=resizes-content
+   shrinks the layout viewport, so min-height:100vh + flex:1 adapts
+   without extra work. */
 body {
   display: flex;
   flex-direction: column;
   padding-top: var(--comp-section-md-height);
-  padding-bottom: var(--comp-section-md-height);
+  padding-bottom: 0;
   min-height: 100vh;
   box-sizing: border-box;
+}
+
+body:has(.chest-text:not(:placeholder-shown)) {
+  padding-bottom: var(--comp-section-md-height);
 }
 
 :root {
