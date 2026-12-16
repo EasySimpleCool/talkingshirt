@@ -52,9 +52,10 @@ body {
   --intro-ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
 
   --intro-headline-chars: 15;
-  /* Sized off the shorter viewport axis so the headline never dwarfs the
-     shirt on landscape or crushes the composition on portrait. */
-  --intro-headline-size: clamp(28px, 6.5vmin, 72px);
+  /* Sized off viewport width so the 15-char phrase fills ~80% of the
+     screen on mobile. 10vw × ~8.25 characters-of-avg-width ≈ 0.8 vw of
+     line width. Capped at 72px so it doesn't dominate on desktop. */
+  --intro-headline-size: clamp(28px, 10vw, 72px);
 
   /* Chest position within the square tshirt asset. Measured from the red
      guide rectangle in docs/tshirt-align.png (centre 50.2%,27.1%, size 21.8%×
