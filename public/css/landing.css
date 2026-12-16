@@ -57,11 +57,12 @@ body {
      line width. Capped at 72px so it doesn't dominate on desktop. */
   --intro-headline-size: clamp(28px, 10vw, 72px);
 
-  /* Shirt size scales with the headline so the two always read as one
-     visual unit. ×8 ratio matches the headline-fills-~80%-of-screen
-     target on mobile and keeps the shirt in frame on desktop; stage
-     container caps further on narrow or short viewports. */
-  --tshirt-size: min(calc(var(--intro-headline-size) * 8), 100cqw, 100cqh);
+  /* Shirt fills the viewport width on portrait phones (so it reads as
+     the dominant visual the mock is going for), capped by the stage
+     height on landscape and short viewports so it never crops its own
+     chest off. 100cqw and 100cqh are relative to .stage, which is the
+     area between header and footer. */
+  --tshirt-size: min(100vw, 100cqh);
 
   /* Chest position within the square tshirt asset. Measured from the red
      guide rectangle in docs/tshirt-align.png (centre 50.2%,27.1%, size 21.8%×
@@ -281,7 +282,7 @@ body {
 .tshirt-container {
   width: var(--tshirt-size);
   aspect-ratio: 1 / 1;
-  transform: translateY(3%);
+  transform: translateY(10%);
   opacity: 0;
   container-type: inline-size;
   /* Starts at the beginning of the 2→3 delete phase so the shirt rises
@@ -295,11 +296,10 @@ body {
     forwards;
 }
 
-/* Very subtle 3% nudge with an opacity fade — motion barely registers,
-   the fade does almost all the work. */
+/* Rises ~10% of the shirt box with an opacity fade. */
 @keyframes intro-shirt-rise {
   0% {
-    transform: translateY(3%);
+    transform: translateY(10%);
     opacity: 0;
   }
   100% {
