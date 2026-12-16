@@ -282,6 +282,13 @@ body {
 .tshirt-container {
   width: var(--tshirt-size);
   aspect-ratio: 1 / 1;
+  /* The stage is a flex row with horizontal padding from
+     data-section="md". Without flex-shrink:0 this item silently shrinks
+     to the stage's inner (padding-box) width, which is why a 100vw
+     --tshirt-size was rendering at viewport_width minus 2× section pad.
+     Keeping the specified width means the shirt extends into the stage's
+     padding area, edge-to-edge with the viewport. */
+  flex-shrink: 0;
   transform: translateY(10%);
   opacity: 0;
   container-type: inline-size;
