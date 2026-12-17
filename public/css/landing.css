@@ -188,6 +188,21 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   -webkit-text-fill-color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
 }
 
+/* Desktop (mouse/trackpad, same test as the placeholder copy): shirt is
+   2× the space between header and footer slot, so the hem crops off.
+   Sized from the viewport, not the stage, so it doesn't move when the
+   footer slides in. Font keeps mobile's ratio: print box (22% of shirt) = 8em. */
+@media (hover: hover) and (pointer: fine) {
+  :root {
+    --tshirt-size: calc((100vh - 2 * var(--comp-section-md-height)) * 2);
+    --chest-font-size: calc(var(--tshirt-size) * 0.22 / 8);
+  }
+  .tshirt-container {
+    top: 0;
+    transform: translateX(-50%);
+  }
+}
+
 /* Respect reduced motion — JS also skips the typewriter and snaps
    the stage to .intro-done immediately. */
 @media (prefers-reduced-motion: reduce) {
