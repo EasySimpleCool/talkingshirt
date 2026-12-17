@@ -282,17 +282,17 @@ body:has(.chest-text:not(:placeholder-shown)) {
    typing then deleting" while the input is still focused (:user-invalid
    only flips on blur). A tiny one-shot inline script in index.html adds
    .has-typed to .stage on the first input event. Under that class the
-   headline + its pseudos get their animation property replaced with
-   just the placeholder phase at a short 100ms delay — the "Click and
-   type" typewriter retypes without the intro coming back. */
+   headline's own colour animations are suppressed, the ::before text is
+   held empty (no "Click and type" retype) and the ::after keeps
+   blinking as a white caret on the chest — so delete-to-empty leaves
+   just a blinking cursor where the input is. */
 .stage.has-typed .intro-headline {
-  color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
   animation: none;
 }
 
 .stage.has-typed .intro-headline::before {
-  animation: intro-placeholder-type-in var(--intro-placeholder-ms)
-    steps(var(--intro-placeholder-chars), end) 100ms forwards;
+  content: "";
+  animation: none;
 }
 
 .stage.has-typed .intro-headline::after {
