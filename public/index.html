@@ -31,19 +31,20 @@
     <link rel="stylesheet" href="/css/landing.css" />
     <script>
       // Intro typewriter: types "Talk some sh*rt" into the chest input,
-      // deletes it, raises the shirt, sets the "Click and type"
-      // placeholder and focuses the input. On first real keystroke the
-      // placeholder is cleared to a space so delete-to-empty leaves
-      // just the native caret.
+      // deletes it, raises the shirt, sets the placeholder and focuses
+      // the input. On first real keystroke the placeholder is cleared to
+      // a space so delete-to-empty leaves just the native caret.
       document.addEventListener("DOMContentLoaded", async () => {
         const input = document.querySelector(".chest-text");
         const stage = document.querySelector(".stage");
         if (!input || !stage) return;
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        // Mouse/trackpad devices get a field that's already focused, so no need to ask for a click.
+        const prompt = matchMedia("(hover: hover) and (pointer: fine)").matches ? "Type" : "Click & type";
         input.addEventListener("input", () => { input.placeholder = " "; }, { once: true });
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
           stage.classList.add("intro-deleting", "intro-done");
-          input.placeholder = "Click and type";
+          input.placeholder = prompt;
           input.focus({ preventScroll: true });
           return;
         }
@@ -55,7 +56,7 @@
         stage.classList.add("intro-deleting");
         for (let i = phrase.length - 1; i >= 0; i--) { input.value = phrase.slice(0, i); await sleep(charMs); }
         await sleep(500);
-        input.placeholder = "Click and type";
+        input.placeholder = prompt;
         stage.classList.add("intro-done");
         input.focus({ preventScroll: true });
       });
