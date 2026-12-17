@@ -8,36 +8,14 @@ body {
   color: var(--output-color-fg);
 }
 
-/* The external tokens file exports --output-color-def-* (one per active
-   display mode). The project consumes shorter names everywhere
-   (--output-color-bg, -fg, -faint, …); these aliases make those names
-   resolve. Without them, every `color: var(--output-color-bg)` is an
-   invalid declaration that silently falls back to inherited text colour
-   — which is why the intro colour-flip and the chest cursor were
-   rendering black instead of white. */
+/* Short aliases for the token file's --output-color-default-* names. */
 :root {
-  --output-color-bg: var(--output-color-def-bg);
-  --output-color-fg: var(--output-color-def-fg);
-  --output-color-fg-alt: var(--output-color-def-fg-alt);
-  --output-color-faint: var(--output-color-def-faint);
-  --output-color-accent: var(--output-color-def-accent);
-  --output-color-on-accent: var(--output-color-def-on-accent);
-}
-
-/* The token file exposes [data-displaymode="…"] on :root only, which
-   pins the whole page. These rules extend the same selector to any
-   element, so a subtree can lock to one display mode independently of
-   the OS preference and the rest of the page. Used on .stage because
-   the shirt asset is always black and the on-shirt text must stay
-   white regardless of the OS theme. */
-[data-displaymode="light"] {
-  --modify-displaymode-color-fg: var(--input-color-black);
-  --modify-displaymode-color-bg: var(--input-color-white);
-}
-
-[data-displaymode="dark"] {
-  --modify-displaymode-color-fg: var(--input-color-white);
-  --modify-displaymode-color-bg: var(--input-color-black);
+  --output-color-bg: var(--output-color-default-bg);
+  --output-color-fg: var(--output-color-default-fg);
+  --output-color-fg-alt: var(--output-color-default-fg-alt);
+  --output-color-faint: var(--output-color-default-faint);
+  --output-color-accent: var(--output-color-default-accent);
+  --output-color-on-accent: var(--output-color-default-on-accent);
 }
 
 /* TODO: placeholder — replace with motion/* from CDN once shipped. */
