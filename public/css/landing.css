@@ -149,7 +149,6 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   border: none;
   background: transparent;
   text-align: center;
-  outline: none;
   caret-color: var(--output-color-bg);
   font-family: inherit;
   padding: 0;
@@ -260,38 +259,3 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   pointer-events: none;
 }
 
-/* ========== Dev-only alignment guides (remove before shipping) ===========
-   Two 10vw red bars at the viewport edges + a red centre line on the
-   shirt container. */
-
-.stage::before,
-.stage::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 10vw;
-  background: rgba(255, 0, 0, 0.18);
-  pointer-events: none;
-  z-index: 10;
-}
-
-.stage::before {
-  left: 0;
-}
-
-.stage::after {
-  right: 0;
-}
-
-.tshirt-container::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: rgba(255, 0, 0, 0.6);
-  pointer-events: none;
-  z-index: 10;
-}

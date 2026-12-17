@@ -3,3 +3,8 @@
   padding: 0;
   box-sizing: border-box;
 }
+
+/* No focus outlines anywhere, keyboard included — a deliberate design call. */
+*:focus {
+  outline: none;
+}

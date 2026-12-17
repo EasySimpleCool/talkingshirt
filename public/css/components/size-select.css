@@ -26,13 +26,6 @@
 .size-select:has(option[value="XLarge"]:checked) .size-select-text::before { content: "XLarge"; }
 .size-select:has(option[value="XXLarge"]:checked) .size-select-text::before { content: "XXLarge"; }
 
-/* focus-within on the label lights up when the invisible native select
-   inside it gains keyboard focus. */
-.size-select:focus-within {
-  outline: 2px solid var(--output-color-fg);
-  outline-offset: 4px;
-}
-
 .size-select-native {
   position: absolute;
   inset: 0;
