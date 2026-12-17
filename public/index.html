@@ -42,6 +42,10 @@
         // Mouse/trackpad devices get a field that's already focused, so no need to ask for a click.
         const prompt = matchMedia("(hover: hover) and (pointer: fine)").matches ? "Type" : "Click & type";
         input.addEventListener("input", () => { input.placeholder = " "; }, { once: true });
+        // Enter / mobile "Done" only closes the keyboard; ordering is the Order button's job.
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); input.blur(); }
+        });
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
           stage.classList.add("intro-deleting", "intro-done");
           input.placeholder = prompt;
@@ -173,6 +177,7 @@
                 class="chest-text"
                 name="text"
                 maxlength="12"
+                enterkeyhint="done"
                 placeholder=" "
                 required
                 autocomplete="off"
