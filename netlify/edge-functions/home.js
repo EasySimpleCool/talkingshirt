@@ -22,7 +22,7 @@ function renderStatusPost(status) {
     <div class="post" data-stack id="ordersPausedPost">
       <div class="post-head" data-row data-justify="between">
         <span class="post-label type-small">Paused</span>
-        <time class="post-date type-small" datetime="2026-04-12">12/04/26</time>
+        <time class="post-date type-small" datetime="2026-12-02">02/12/26</time>
       </div>
       <p class="post-body type-medium">
         Orders are paused for the moment — we'll be back on the tools soon.
