@@ -29,15 +29,34 @@
     <link rel="stylesheet" href="/css/main.css" />
     <link rel="stylesheet" href="/css/landing.css" />
     <script>
-      // One-shot: on the first keystroke in the chest input, mark the
-      // stage as .has-typed so the CSS can suppress the "Talk some sh*rt"
-      // intro-replay on subsequent delete-to-empty transitions. Pure CSS
-      // can't detect this on its own — :user-invalid only fires on blur.
-      document.addEventListener("DOMContentLoaded", () => {
+      // Intro typewriter: types "Talk some sh*rt" into the chest input,
+      // deletes it, raises the shirt, sets the "Click and type"
+      // placeholder and focuses the input. On first real keystroke the
+      // placeholder is cleared to a space so delete-to-empty leaves
+      // just the native caret.
+      document.addEventListener("DOMContentLoaded", async () => {
         const input = document.querySelector(".chest-text");
         const stage = document.querySelector(".stage");
         if (!input || !stage) return;
-        input.addEventListener("input", () => stage.classList.add("has-typed"), { once: true });
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        input.addEventListener("input", () => { input.placeholder = " "; }, { once: true });
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          stage.classList.add("intro-deleting", "intro-done");
+          input.placeholder = "Click and type";
+          input.focus({ preventScroll: true });
+          return;
+        }
+        const phrase = "Talk some sh*rt";
+        const charMs = 30;
+        await sleep(100);
+        for (let i = 1; i <= phrase.length; i++) { input.value = phrase.slice(0, i); await sleep(charMs); }
+        await sleep(500);
+        stage.classList.add("intro-deleting");
+        for (let i = phrase.length - 1; i >= 0; i--) { input.value = phrase.slice(0, i); await sleep(charMs); }
+        await sleep(500);
+        input.placeholder = "Click and type";
+        stage.classList.add("intro-done");
+        input.focus({ preventScroll: true });
       });
     </script>
   </head>
@@ -130,13 +149,6 @@
       action="/.netlify/functions/create-checkout"
     >
       <div class="stage" data-section="md" data-displaymode="light">
-        <!-- Mirrors the tshirt-container's bounding box so the headline
-             can sit at the same chest coordinates the input ends up at —
-             i.e. type/delete happens exactly where "Type" will appear. -->
-        <div class="intro-align" aria-hidden="true">
-          <span class="intro-headline"></span>
-        </div>
-
         <div class="tshirt-container">
           <div class="tshirt-wrapper">
             <!-- Square asset (900×900) with the tee centred. The chest

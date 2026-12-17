@@ -1,6 +1,10 @@
-/* Landing-only intro animation — pure CSS, no JS. The intro is a canned
-   timeline, not scroll-driven. The chest input IS the visible shirt text
-   at all times (no mirror element), so typing goes straight onto the tee. */
+/* Landing-only intro. JS types "Talk some sh*rt" directly into the
+   chest input's value, deletes it, then sets the "Click and type"
+   placeholder and focuses the input on desktop. There is no overlay —
+   the input IS the typewriter at every phase. Stage classes
+   (.intro-deleting, .intro-done) drive the colour flip, the shirt
+   rise, and the footer unlock so JS owns one source of truth for
+   phase changes. */
 
 html,
 body {
@@ -9,16 +13,9 @@ body {
 }
 
 /* Body reserves space for the fixed header always, and for the fixed
-   footer only when it's visible. The footer appears when the chest
-   input has real content (:not(:placeholder-shown)); until then the
-   stage (flex:1) expands into the bottom. padding-bottom is
-   transitioned on the same drawer timing as the footer slide, so the
-   stage-shrink and the footer-slide happen in sync — no instant white
-   gap appearing before the footer arrives.
-
-   On mobile the viewport meta's interactive-widget=resizes-content
-   shrinks the layout viewport when the keyboard opens, so
-   min-height:100vh + flex:1 adapts without extra work. */
+   footer only once the intro has finished AND the input has real
+   content. padding-bottom transitions on the same drawer timing as
+   the footer slide so the stage-shrink and footer-slide stay in sync. */
 body {
   display: flex;
   flex-direction: column;
@@ -29,61 +26,22 @@ body {
   transition: padding-bottom var(--motion-drawer-dur) var(--motion-ease);
 }
 
-body:has(.chest-text:not(:placeholder-shown)) {
+body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   padding-bottom: var(--comp-section-md-height);
 }
 
 :root {
-  /* Quick four-phase intro:
-       1. initial blank (cursor blinks on its own)
-       1 → 2: type "Talk some sh*rt" (easeOut)
-       pause 500ms
-       2 → 3: delete back to blank (easeOut)
-       pause 500ms (shirt rises here, off-stage → chest-centred)
-       3 → 4: "Type" placeholder appears on the chest (easeOut)
-     Total ≈ 2.2s — the previous timing was ~3s. */
-  --intro-blank-ms: 100ms;
-  --intro-type-ms: 400ms;
-  --intro-hold-ms: 500ms;
-  --intro-clear-ms: 400ms;
-  --intro-settle-ms: 500ms;
-  --intro-rise-ms: 500ms;
-  --intro-arrive-ms: 200ms;
-
-  /* Placeholder "Click and type" typewriter after the intro delete +
-     settle. 14 chars → steps(14) gives one glyph per mechanical step. */
-  --intro-placeholder-chars: 14;
-  --intro-placeholder-ms: 400ms;
-
-  /* Easings ported from the original JS.
-     easeOutQuart drove the shirt rise and the colour/cursor lerps in
-     render() — it's the "snappy" ease, 68% of the motion done in the
-     first 25% of the time — and it's the single curve the whole intro
-     now uses. */
   --intro-ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
 
-  --intro-headline-chars: 15;
-  /* Sized off viewport width so the 15-char phrase fills ~80% of the
-     screen on mobile. 10vw × ~8.25 characters-of-avg-width ≈ 0.8 vw of
-     line width. Capped at 72px so it doesn't dominate on desktop. */
+  /* Headline sized off viewport width so the 15-char phrase fills ~80%
+     of the screen on mobile. Capped at 72px for desktop. */
   --intro-headline-size: clamp(28px, 10vw, 72px);
 
-  /* Sized so the asset's red chest guide (22% of asset width) fills
-     ~80% of the viewport. 80vw / 22% ≈ 364vw. The shirt then dwarfs
-     the viewport — most of its sleeves/body sit off-stage — but the
-     chest area is prominent, matching the "red square at 80%" target.
-     Shirt is translated below so the chest (not the shirt's geometric
-     centre) anchors to stage centre. */
+  /* Shirt sized so the asset's red chest guide (22% of asset width)
+     fills ~80% of the viewport. 80vw / 22% ≈ 364vw. */
   --tshirt-size: 364vw;
 
-  /* Chest position within the 900×900 tshirt asset. Measured from the
-     red guide rectangle in the current (recentred) asset: centre
-     (449.5, 243.5) = 49.94% x × 27.06% y, width 21.67%. Guide is now
-     essentially dead-centre, so chest-left rounds back to 50%. Shirt
-     silhouette bbox is ~4.5px left of centre — within tolerance.
-     Font-size matches the intro headline so "Type" / typed content on
-     the shirt reads at exactly the same scale as "Talk some sh*rt" did
-     in the intro. */
+  /* Chest coordinates inside the 900×900 shirt asset. */
   --chest-top: 27%;
   --chest-left: 50%;
   --chest-width: 22%;
@@ -106,15 +64,9 @@ body:has(.chest-text:not(:placeholder-shown)) {
   display: contents;
 }
 
-/* Stage is a normal-flow section that expands to fill the space between
-   the fixed header and footer. data-section="md" (in layout.css) gives
-   it the design-system horizontal padding at md scale; the fixed height
-   that comes with that attribute is overridden with flex:1 + height:auto
-   so the stage still stretches to fill available vertical space instead
-   of collapsing to --comp-section-md-height. container-type:size lets
-   .tshirt-container read the stage's inner box via cqw/cqh — that's
-   what keeps the shirt always fully in view regardless of viewport
-   aspect. */
+/* Stage expands to fill the space between the fixed header and footer.
+   container-type: size lets .tshirt-container read the stage's inner
+   box via cqw/cqh so the shirt stays fully in view at any aspect. */
 .stage {
   flex: 1;
   min-height: 0;
@@ -126,287 +78,20 @@ body:has(.chest-text:not(:placeholder-shown)) {
   overflow: hidden;
 }
 
-/* ----------------------------- Intro headline ----------------------------
-   Autoplays once on load: types "Talk some sh*rt" character-by-character
-   at the chest position, holds, then deletes character-by-character while
-   the shirt rises — ending with "Type" typed into the same spot.
-
-   The visible text lives in a ::before pseudo whose `content` property is
-   animated through 16 discrete keyframes — one per character step. The
-   outer .intro-headline has no fixed width and is translated by -50%, so
-   the box auto-sizes to whatever the pseudo currently contains and the
-   translate re-centres it on the chest anchor each frame. Typing grows
-   the box outward from that anchor; delete mirrors it. */
-
-/* Ghost of the tshirt-container that never rises — same bounding box,
-   same inline-size container, centred in the stage. The headline is
-   positioned at (--chest-left, --chest-top) inside it, so typing/delete
-   happens at exactly the spot the chest input will occupy. */
-.intro-align {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  /* Translate up by --chest-top instead of -50% so the chest row inside
-     this box (at top: --chest-top) lands on stage centre, matching the
-     shirt's anchoring below. */
-  transform: translate(-50%, calc(-1 * var(--chest-top)));
-  width: var(--tshirt-size);
-  aspect-ratio: 1 / 1;
-  pointer-events: none;
-  container-type: inline-size;
-  z-index: 2;
-}
-
-.intro-headline {
-  position: absolute;
-  top: var(--chest-top);
-  left: var(--chest-left);
-  transform: translate(-50%, -50%);
-  font-size: var(--intro-headline-size);
-  font-weight: 700;
-  /* Solid fg (black) during type-in and hold; the colour-flip animation
-     below carries it to bg (white) over the delete phase so the deleting
-     letters stay readable as the dark shirt rises in behind them. */
-  color: var(--output-color-fg);
-  /* pre keeps trailing spaces in the animated content: values from
-     collapsing, so "Talk " (with a real space at the end) renders wider
-     than "Talk" as it should during typing. */
-  white-space: pre;
-  pointer-events: none;
-  z-index: 2;
-  line-height: 1;
-  /* Reserve a line-box even when the pseudo is empty so the cursor has
-     something to hang from during the blank hold. */
-  min-height: 1em;
-  min-width: 1px;
-  /* Colour journey across the three phases:
-     - Solid fg (black) through the "Talk some sh*rt" type-in / hold.
-     - fg → bg (white) during 2→3 as the shirt rises in behind.
-     - bg → grey (45% bg) during the placeholder type-in so
-       "Click and type" reads as a native-looking placeholder. */
-  animation:
-    intro-headline-colour-flip var(--intro-clear-ms)
-      var(--intro-ease-out-quart)
-      calc(
-        var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms)
-      )
-      forwards,
-    intro-headline-colour-grey var(--intro-placeholder-ms)
-      var(--intro-ease-out-quart)
-      calc(
-        var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms) +
-          var(--intro-clear-ms) + var(--intro-settle-ms)
-      )
-      forwards;
-}
-
-@keyframes intro-headline-colour-flip {
-  to {
-    color: var(--output-color-bg);
-  }
-}
-
-@keyframes intro-headline-colour-grey {
-  to {
-    color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
-  }
-}
-
-.intro-headline::before {
-  content: "";
-  /* Three content phases on the same pseudo: type "Talk some sh*rt",
-     delete back to empty, then type the "Click and type" placeholder.
-     The pseudo stays visible as the placeholder — intro-align only
-     disappears once the user types a real character (see hide rule). */
-  animation:
-    intro-type-in var(--intro-type-ms) var(--intro-ease-out-quart)
-      var(--intro-blank-ms) forwards,
-    intro-type-out var(--intro-clear-ms) var(--intro-ease-out-quart)
-      calc(
-        var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms)
-      )
-      forwards,
-    intro-placeholder-type-in var(--intro-placeholder-ms)
-      steps(var(--intro-placeholder-chars), end)
-      calc(
-        var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms) +
-          var(--intro-clear-ms) + var(--intro-settle-ms)
-      )
-      forwards;
-}
-
-/* Blinking cursor at the trailing edge of the typewriter. Starts as fg
-   (black) so it's visible during "Talk some sh*rt" on the page bg, then
-   flips to bg (white) during 2→3 so it stays visible on the shirt.
-   Doesn't follow the text's later fade to grey — it reads as a crisp
-   white caret against the grey placeholder. */
-.intro-headline::after {
-  content: "";
-  display: inline-block;
-  width: 0.06em;
-  height: 0.85em;
-  background: var(--output-color-fg);
-  margin-left: 0.06em;
-  vertical-align: -0.05em;
-  animation:
-    intro-cursor-blink 1s steps(1) infinite,
-    intro-cursor-flip var(--intro-clear-ms) var(--intro-ease-out-quart)
-      calc(
-        var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms)
-      )
-      forwards;
-}
-
-@keyframes intro-cursor-blink {
-  0%, 50% { opacity: 1; }
-  50.01%, 100% { opacity: 0; }
-}
-
-@keyframes intro-cursor-flip {
-  to {
-    background: var(--output-color-bg);
-  }
-}
-
-/* Once the user types a real character the overlay is removed from the
-   render tree so the animations stop running behind the typed input. */
-.stage:has(.chest-text:not(:placeholder-shown)) .intro-align {
-  display: none;
-}
-
-/* When the user deletes everything back to empty, display:none drops
-   and the overlay re-renders — which restarts every CSS animation on
-   it. By default that would replay the whole "Talk some sh*rt" intro.
-
-   CSS alone can't tell "empty on first paint" apart from "empty after
-   typing then deleting" while the input is still focused (:user-invalid
-   only flips on blur). A tiny one-shot inline script in index.html adds
-   .has-typed to .stage on the first input event. Under that class the
-   headline's own colour animations are suppressed, the ::before text is
-   held empty (no "Click and type" retype) and the ::after keeps
-   blinking as a white caret on the chest — so delete-to-empty leaves
-   just a blinking cursor where the input is. */
-.stage.has-typed .intro-headline {
-  animation: none;
-}
-
-.stage.has-typed .intro-headline::before {
-  content: "";
-  animation: none;
-}
-
-.stage.has-typed .intro-headline::after {
-  background: var(--output-color-bg);
-  animation: intro-cursor-blink 1s steps(1) infinite;
-}
-
-/* One keyframe per character step of "Talk some sh*rt" (15 chars, 16
-   states including the empty start). Equal 6.667% spacing along the
-   animation timeline — the cubic-bezier easing applied to the animation
-   itself controls the pacing between these discrete content values. */
-@keyframes intro-type-in {
-  0%     { content: ""; }
-  6.667% { content: "T"; }
-  13.333% { content: "Ta"; }
-  20%    { content: "Tal"; }
-  26.667% { content: "Talk"; }
-  33.333% { content: "Talk "; }
-  40%    { content: "Talk s"; }
-  46.667% { content: "Talk so"; }
-  53.333% { content: "Talk som"; }
-  60%    { content: "Talk some"; }
-  66.667% { content: "Talk some "; }
-  73.333% { content: "Talk some s"; }
-  80%    { content: "Talk some sh"; }
-  86.667% { content: "Talk some sh*"; }
-  93.333% { content: "Talk some sh*r"; }
-  100%   { content: "Talk some sh*rt"; }
-}
-
-@keyframes intro-type-out {
-  0%     { content: "Talk some sh*rt"; }
-  6.667% { content: "Talk some sh*r"; }
-  13.333% { content: "Talk some sh*"; }
-  20%    { content: "Talk some sh"; }
-  26.667% { content: "Talk some s"; }
-  33.333% { content: "Talk some "; }
-  40%    { content: "Talk some"; }
-  46.667% { content: "Talk som"; }
-  53.333% { content: "Talk so"; }
-  60%    { content: "Talk s"; }
-  66.667% { content: "Talk "; }
-  73.333% { content: "Talk"; }
-  80%    { content: "Tal"; }
-  86.667% { content: "Ta"; }
-  93.333% { content: "T"; }
-  100%   { content: ""; }
-}
-
-/* One keyframe per character of "Click and type" (14 chars, 15 states).
-   Equal 7.143% spacing; steps(14) timing-fn snaps between them. */
-@keyframes intro-placeholder-type-in {
-  0%      { content: ""; }
-  7.143%  { content: "C"; }
-  14.286% { content: "Cl"; }
-  21.429% { content: "Cli"; }
-  28.571% { content: "Clic"; }
-  35.714% { content: "Click"; }
-  42.857% { content: "Click "; }
-  50%     { content: "Click a"; }
-  57.143% { content: "Click an"; }
-  64.286% { content: "Click and"; }
-  71.429% { content: "Click and "; }
-  78.571% { content: "Click and t"; }
-  85.714% { content: "Click and ty"; }
-  92.857% { content: "Click and typ"; }
-  100%    { content: "Click and type"; }
-}
-
-/* ------------------------------ T-shirt rise -----------------------------
-   Rises from below the viewport after the headline has fully deleted
-   (during the 500ms "settle" pause between delete end and placeholder
-   start). Sized to min(100cqw, 100cqh) so the square shirt always fits
-   whatever inner box the section leaves — landscape viewports shrink it
-   to the height, portrait viewports shrink it to the width, both stay
-   fully in view. */
-
-/* Positioned absolutely inside the stage — same approach as .intro-align
-   — so the shirt sits at --tshirt-size regardless of the stage's flex
-   padding. Translated vertically by --chest-top (not -50%) so the
-   shirt's chest row lands on stage centre, not its geometric middle.
-   This keeps the chest visible even when the container dwarfs the
-   viewport. */
+/* --------------------------- T-shirt rise --------------------------
+   The container's position is fixed throughout the intro so the chest
+   input (nested inside it) stays visible from the first keystroke.
+   Only the <img> fades + rises when JS adds .intro-deleting at the
+   start of the delete phase. Translated by --chest-top (not -50%) so
+   the shirt's chest row lands on stage centre. */
 .tshirt-container {
   position: absolute;
   top: 50%;
   left: 50%;
   width: var(--tshirt-size);
   aspect-ratio: 1 / 1;
-  transform: translate(-50%, calc(-1 * var(--chest-top) + 10%));
-  opacity: 0;
+  transform: translate(-50%, calc(-1 * var(--chest-top)));
   container-type: inline-size;
-  /* Starts at the beginning of the 2→3 delete phase so the shirt rises
-     into view while the headline is deleting (and the headline flips to
-     bg colour to stay readable against the rising shirt). */
-  animation: intro-shirt-rise var(--intro-rise-ms)
-    var(--intro-ease-out-quart)
-    calc(
-      var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms)
-    )
-    forwards;
-}
-
-/* Rises 10% of the shirt box with an opacity fade. Translate preserves
-   the chest-anchor offset; the 10% rise is layered on top. */
-@keyframes intro-shirt-rise {
-  0% {
-    transform: translate(-50%, calc(-1 * var(--chest-top) + 10%));
-    opacity: 0;
-  }
-  100% {
-    transform: translate(-50%, calc(-1 * var(--chest-top)));
-    opacity: 1;
-  }
 }
 
 .tshirt-wrapper {
@@ -422,15 +107,25 @@ body:has(.chest-text:not(:placeholder-shown)) {
   object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
+  opacity: 0;
+  transform: translateY(10%);
+  transition:
+    transform 500ms var(--intro-ease-out-quart),
+    opacity 500ms var(--intro-ease-out-quart);
 }
 
-/* --------------------------- Chest text (the input) ----------------------
-   The input IS the shirt text — no overlay, no mirror. Positioned as a %
-   of the square wrapper so it stays aligned at every viewport width. */
+.stage.intro-deleting .tshirt-image,
+.stage.intro-done .tshirt-image {
+  opacity: 1;
+  transform: translateY(0);
+}
 
-/* Positions the input at the chest. The <input> drives everything —
-   native placeholder for the "Type" hint, native caret for the typing
-   cursor. No pseudos involved. */
+/* --------------------------- Chest input ---------------------------
+   The input IS the shirt text — no overlay, no mirror. JS drives the
+   typewriter by writing to .value. Starts fg (black) so "Talk some
+   sh*rt" is readable on the page bg; flips to bg (white) when
+   .intro-deleting is added so the deleting letters stay legible as
+   the shirt rises in behind them. */
 .chest-text-container {
   position: absolute;
   top: var(--chest-top);
@@ -444,12 +139,10 @@ body:has(.chest-text:not(:placeholder-shown)) {
 .chest-text {
   display: block;
   width: 100%;
-  color: var(--output-color-bg);
-  /* WebKit has its own -webkit-text-fill-color default on <input> that
-     wins over `color`, so typed text shows up as the UA text colour
-     (black) even when `color` is set to white. Pin both so Safari/iOS
-     renders the typed glyphs white against the dark shirt. */
-  -webkit-text-fill-color: var(--output-color-bg);
+  color: var(--output-color-fg);
+  /* WebKit's -webkit-text-fill-color default wins over `color` on
+     <input>, so pin both to make the colour flip apply on Safari. */
+  -webkit-text-fill-color: var(--output-color-fg);
   font-size: var(--chest-font-size);
   font-weight: 700;
   line-height: normal;
@@ -460,59 +153,47 @@ body:has(.chest-text:not(:placeholder-shown)) {
   caret-color: var(--output-color-bg);
   font-family: inherit;
   padding: 0;
-  opacity: 0;
   pointer-events: none;
-  animation: intro-input-arrive var(--intro-arrive-ms)
-    var(--intro-ease-out-quart)
-    calc(
-      var(--intro-blank-ms) + var(--intro-type-ms) + var(--intro-hold-ms) +
-        var(--intro-clear-ms) + var(--intro-settle-ms)
-    )
-    forwards;
+  transition:
+    color 400ms var(--intro-ease-out-quart),
+    -webkit-text-fill-color 400ms var(--intro-ease-out-quart);
 }
 
-/* Native placeholder (just a space, so :placeholder-shown matches an
-   empty input — that gates the footer and the intro-align hide). The
-   actual "Click and type" copy is drawn by .intro-headline::before
-   on top, so the native version stays invisible. */
-.chest-text::placeholder {
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-}
-
-/* Hide the native caret while the placeholder is showing. The intro
-   overlay provides its own blinking cursor; a second caret behind it
-   would just double up. Caret returns the moment :placeholder-shown
-   flips off (user typed a character). */
-.chest-text:placeholder-shown {
-  caret-color: transparent;
-}
-
-@keyframes intro-input-arrive {
-  0% {
-    opacity: 0;
-    pointer-events: none;
-  }
-  100% {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-
-/* Respect reduced motion — snap to final layout with no animation. */
-@media (prefers-reduced-motion: reduce) {
-  .intro-headline {
-    display: none;
-  }
-  .tshirt-container {
-    animation: none;
-    transform: none;
-    opacity: 1;
-  }
+/* Shrink-wrap to content so an empty field's caret lands after the placeholder; unsupported browsers keep the full-width centred input. */
+@supports (field-sizing: content) {
   .chest-text {
-    animation: none;
-    opacity: 1;
-    pointer-events: auto;
+    field-sizing: content;
+    display: inline-block;
+    width: auto;
+    max-width: 100%;
+  }
+  .chest-text:placeholder-shown {
+    text-align: right;
+  }
+}
+
+.stage.intro-deleting .chest-text,
+.stage.intro-done .chest-text {
+  color: var(--output-color-bg);
+  -webkit-text-fill-color: var(--output-color-bg);
+}
+
+.stage.intro-done .chest-text {
+  pointer-events: auto;
+}
+
+/* "Click and type" placeholder — grey, same size/weight as typed text. */
+.chest-text::placeholder {
+  color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
+  -webkit-text-fill-color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
+}
+
+/* Respect reduced motion — JS also skips the typewriter and snaps
+   the stage to .intro-done immediately. */
+@media (prefers-reduced-motion: reduce) {
+  .tshirt-image,
+  .chest-text {
+    transition: none;
   }
 }
 
@@ -527,17 +208,10 @@ body:has(.chest-text:not(:placeholder-shown)) {
   white-space: nowrap;
 }
 
-/* -------------------------- About panel (checkbox) ---------------------
-   The toggle itself, the header swap, and the panel slide-in all live in
-   header.css so Storybook gets them too. What's landing-only is below:
-   pushing the shirt and order bar aside while the panel is open. Both are
-   following siblings of the #aboutOpen checkbox at the top of <body>, which
-   is what the ~ chain needs. */
-
-/* Stage and footer transitions are split: the about panel is a big
-   page-wide translateX and reads better at --motion-slide-dur (1s);
-   the footer drawer is a small fixed-bar translateY and wants
-   --motion-drawer-dur (300ms) to feel like a drawer, not a slow swipe. */
+/* -------------------------- About panel (checkbox) ----------------------
+   Stage and footer transitions split: about panel is a page-wide
+   translateX at --motion-slide-dur (1s); the footer drawer is a small
+   fixed-bar translateY at --motion-drawer-dur (300ms). */
 .order-form .stage {
   transition:
     transform var(--motion-slide-dur) var(--motion-ease),
@@ -550,19 +224,15 @@ body:has(.chest-text:not(:placeholder-shown)) {
     opacity var(--motion-fade-dur) var(--motion-ease);
 }
 
-/* Footer (size + order button) stays parked below the viewport until
-   the chest input has real content. The native placeholder on
-   .chest-text is a single space so :placeholder-shown matches an empty
-   input; :not(:placeholder-shown) is the "user typed at least one
-   character" state. translateY(100%) pushes the fixed bar fully off
-   the bottom; translateY(0) slides it back in. */
+/* Footer parked below the viewport until the intro has finished AND
+   the chest input has real content. */
 .order-form .footer-slider {
   opacity: 0;
   transform: translateY(100%);
   pointer-events: none;
 }
 
-.order-form:has(.chest-text:not(:placeholder-shown)) .footer-slider {
+.order-form:has(.stage.intro-done .chest-text:not(:placeholder-shown)) .footer-slider {
   opacity: 1;
   transform: translateY(0);
   pointer-events: auto;
@@ -576,10 +246,8 @@ body:has(.chest-text:not(:placeholder-shown)) {
 }
 
 /* ========== Dev-only alignment guides (remove before shipping) ===========
-   - Two 10vw semi-transparent red bars pinned to the left/right of the
-     stage, so the viewport edges are always visible against the shirt.
-   - A thin red line at the vertical centre of the shirt container, so
-     the geometric middle of the shirt (not the chest row) is marked. */
+   Two 10vw red bars at the viewport edges + a red centre line on the
+   shirt container. */
 
 .stage::before,
 .stage::after {
@@ -612,4 +280,3 @@ body:has(.chest-text:not(:placeholder-shown)) {
   pointer-events: none;
   z-index: 10;
 }
-
