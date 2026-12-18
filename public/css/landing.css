@@ -73,8 +73,9 @@ body:has(.stage.is-zoomed-out) {
     100svh - 2 * var(--comp-section-md-height) - 4 * var(--output-number-static-24)
   );
 
-  /* Chest coordinates inside the 900×900 shirt asset. */
-  --chest-top: 27%;
+  /* Chest coordinates inside the 900×900 shirt asset. --chest-top is a
+     plain fraction, not a percentage, so it can scale lengths too. */
+  --chest-top: 0.27;
   --chest-left: 50%;
   --chest-width: 22%;
   /* Print box (22% of shirt) = 8em, so the 15-char intro phrase fills it.
@@ -117,25 +118,28 @@ body:has(.stage.is-zoomed-out) {
    input (nested inside it) stays visible from the first keystroke.
    Only the <img> fades + rises when JS adds .intro-deleting at the
    start of the delete phase. Translated by --chest-top (not -50%) so
-   the shirt's chest row lands on stage centre. Zoomed out, the square
-   is centred instead. Width animates (not scale) so the cqw chest text
-   follows the shirt. */
+   the shirt's chest row sits on `top` whatever the width: on stage
+   centre zoomed in, and zoomed out dropped above centre by the chest's
+   height over the shirt's centre, which centres the square instead. The
+   word therefore moves in a straight line between the two; a transform
+   that changed with the width bent it into an arc. Width animates (not
+   scale) so the cqw chest text follows the shirt. */
 .tshirt-container {
   position: absolute;
   top: 50%;
   left: 50%;
   width: var(--tshirt-size);
   aspect-ratio: 1 / 1;
-  transform: translate(-50%, calc(-1 * var(--chest-top)));
+  transform: translate(-50%, calc(var(--chest-top) * -100%));
   container-type: inline-size;
   transition:
     width var(--output-motion-duration-slow) var(--motion-ease-out),
-    transform var(--output-motion-duration-slow) var(--motion-ease-out);
+    top var(--output-motion-duration-slow) var(--motion-ease-out);
 }
 
 .stage.is-zoomed-out .tshirt-container {
   width: var(--zoom-out-size);
-  transform: translate(-50%, -50%);
+  top: calc(50% - (0.5 - var(--chest-top)) * var(--zoom-out-size));
 }
 
 .tshirt-wrapper {
@@ -172,7 +176,7 @@ body:has(.stage.is-zoomed-out) {
    the shirt rises in behind them. */
 .chest-text-container {
   position: absolute;
-  top: var(--chest-top);
+  top: calc(var(--chest-top) * 100%);
   left: var(--chest-left);
   transform: translate(-50%, -50%);
   width: var(--chest-width);
@@ -224,6 +228,13 @@ body:has(.stage.is-zoomed-out) {
   }
   .chest-text:placeholder-shown {
     text-align: right;
+  }
+  /* Once something has been typed the placeholder is a single space (see
+     the inline script). Emptied again, the field would be that space wide
+     with the caret at its right edge, off the centre. Pin it to the
+     caret's width so the caret stays on the centre. */
+  .chest-text[placeholder=" "]:placeholder-shown {
+    width: 1px;
   }
 }
 
@@ -367,12 +378,28 @@ body:has(.stage.is-zoomed-out) {
   }
 }
 
-.stage.intro-done:has(.chest-text:focus) .char-count,
-.stage.intro-done:has(.chest-text:focus:not(:placeholder-shown)) .clear-text,
+.stage.intro-done:not(.is-zoomed-out):has(.chest-text:focus) .char-count,
+.stage.intro-done:not(.is-zoomed-out):has(.chest-text:focus:not(:placeholder-shown)) .clear-text,
 .stage.is-zoomed-out .edit-toggle {
   opacity: 1;
   visibility: visible;
-  transition-delay: 0s;
+  transition-delay: var(--zoom-wait, 0s);
+}
+
+/* The fade-in waits for a running zoom to land (the inline script holds
+   .is-zooming for its duration). Typing, with no zoom, fades in at once, and
+   fading out never waits. The count and clear check the mode class as well
+   as focus because :focus matches before the focus handler runs, which would
+   start their fade before .is-zooming is set. */
+.stage.is-zooming {
+  --zoom-wait: var(--output-motion-duration-slow);
+}
+
+/* A reduced-motion zoom is instant, so there is nothing to wait for. */
+@media (prefers-reduced-motion: reduce) {
+  .stage.is-zooming {
+    --zoom-wait: 0s;
+  }
 }
 
 /* ------------------------------ Footer strip ----------------------------- */

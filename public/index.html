@@ -104,9 +104,20 @@
         // field focused (tap the shirt text or the pencil). Preview: zoomed out
         // with the footer, once the field loses focus holding 3+ characters.
         // Enter and the mobile "Done" blur the field, so they land in preview too.
-        input.addEventListener("focus", () => stage.classList.remove("is-zoomed-out"));
+        // The count, clear and pencil fade in once the zoom has landed:
+        // .is-zooming holds that back for the zoom's duration (landing.css).
+        const zoomMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--output-motion-duration-slow"));
+        let zooming;
+        const preview = (on) => {
+          if (stage.classList.contains("is-zoomed-out") === on) return;
+          stage.classList.toggle("is-zoomed-out", on);
+          stage.classList.add("is-zooming");
+          clearTimeout(zooming);
+          zooming = setTimeout(() => stage.classList.remove("is-zooming"), zoomMs);
+        };
+        input.addEventListener("focus", () => preview(false));
         input.addEventListener("blur", () => {
-          if (stage.classList.contains("intro-done") && input.validity.valid) stage.classList.add("is-zoomed-out");
+          if (stage.classList.contains("intro-done") && input.validity.valid) preview(true);
         });
         // Going into editing from anywhere puts the caret at the end of the
         // word, never a selection. preventScroll: a native focus makes the
