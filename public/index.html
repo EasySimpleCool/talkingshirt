@@ -56,7 +56,8 @@
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         // Mouse/trackpad devices get a field that's already focused, so no need to ask for a click.
         const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
-        const prompt = desktop ? "Type" : "Click & type";
+        // A failed checkout's notice (data-notice, set by the home edge function) replaces the prompt.
+        const prompt = stage.dataset.notice || (desktop ? "Type" : "Click & type");
         // Zoom toggles the stage class. Focusing the field (tapping or
         // clicking the shirt text) zooms back in so typing is never tiny;
         // desktop also refocuses on zoom-in, touch doesn't (keyboard).

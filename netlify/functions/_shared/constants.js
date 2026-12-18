@@ -20,6 +20,39 @@ export function ordersDisabled() {
 
 const ORDERS_FILE_PATH = "orders/orders.jsonl";
 
+// GitHub contents API endpoint + headers for the orders log, shared by the
+// cap count here and the webhook's append.
+export function ordersFileApi() {
+  const repo = Netlify.env.get("GH_ORDERS_REPO"); // EasySimpleCool/talkingshirt-orders
+  const token = Netlify.env.get("GH_TOKEN");
+  if (!repo || !token) throw new Error("Missing GH_ORDERS_REPO / GH_TOKEN");
+  return {
+    api: `https://api.github.com/repos/${repo}/contents/${ORDERS_FILE_PATH}`,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "talkingshirt-orders",
+    },
+  };
+}
+
+// Reads the orders log as UTF-8 text. A missing file (404) is empty with no
+// sha. Throws rather than return empty content for files the contents API
+// won't inline (over 1 MB), so the webhook can never overwrite the log.
+export async function readOrdersFile() {
+  const { api, headers } = ordersFileApi();
+  const res = await fetch(api, { headers });
+  if (res.status === 404) return { text: "", sha: undefined };
+  if (!res.ok) throw new Error(`GitHub GET failed: ${res.status}`);
+
+  const file = await res.json();
+  if (file.encoding !== "base64") {
+    throw new Error(`Orders file not inlined by GitHub (encoding: ${file.encoding})`);
+  }
+  const bytes = Uint8Array.from(atob(file.content.replace(/\n/g, "")), (c) => c.charCodeAt(0));
+  return { text: new TextDecoder().decode(bytes), sha: file.sha };
+}
+
 // Parse a positive integer env var. Missing, blank, zero, or invalid all
 // mean "no cap" (returns null), so a cap only applies when explicitly set.
 function positiveIntEnv(name) {
@@ -109,30 +142,13 @@ export function weekStartEpoch(timeZone) {
   );
 }
 
-// Count recorded orders from the GitHub orders log. Reuses the same repo,
-// token, and headers as stripe-webhook.js. Returns { total, inWeek } where
-// inWeek counts orders since the start of the current calendar week in the
-// configured timezone; when no weekly cap is set, inWeek equals total. A
-// missing file (404) means zero orders.
+// Count recorded orders from the GitHub orders log. Returns { total, inWeek }
+// where inWeek counts orders since the start of the current calendar week in
+// the configured timezone; when no weekly cap is set, inWeek equals total. A
+// missing file means zero orders.
 export async function countOrders() {
-  const repo = Netlify.env.get("GH_ORDERS_REPO");
-  const token = Netlify.env.get("GH_TOKEN");
-  if (!repo || !token) throw new Error("Missing GH_ORDERS_REPO / GH_TOKEN");
-
-  const api = `https://api.github.com/repos/${repo}/contents/${ORDERS_FILE_PATH}`;
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Accept: "application/vnd.github+json",
-    "User-Agent": "talkingshirt-order-cap",
-  };
-
-  const res = await fetch(api, { headers });
-  if (res.status === 404) return { total: 0, inWeek: 0 };
-  if (!res.ok) throw new Error(`GitHub GET failed: ${res.status}`);
-
-  const file = await res.json();
-  const contents = atob(file.content.replace(/\n/g, ""));
-  const lines = contents.split("\n").filter((line) => line.trim() !== "");
+  const { text } = await readOrdersFile();
+  const lines = text.split("\n").filter((line) => line.trim() !== "");
 
   const cutoff =
     maxOrdersPerWeek() != null ? weekStartEpoch(orderTimezone()) : null;
@@ -186,10 +202,4 @@ export async function orderCapacityStatus() {
     remaining > 0 ? null : remTotal <= remWeek ? "total" : "week";
 
   return { ordersOpen: remaining > 0, remaining, reason };
-}
-
-// Thin wrapper kept for create-checkout: just the open/closed decision.
-export async function ordersAtCapacity() {
-  const status = await orderCapacityStatus();
-  return { atCapacity: !status.ordersOpen, reason: status.reason };
 }

@@ -5,9 +5,11 @@ import {
   PICKUP_SHIPPING_LABEL,
   SHIPPING_AMOUNT_CENTS,
   UNIT_AMOUNT_CENTS,
-  ordersAtCapacity,
+  orderCapacityStatus,
 } from "./_shared/constants.js";
 import { sanitiseCustomText } from "./_shared/sanitise.js";
+
+const OPEN_SESSION_MINUTES = 31;
 
 function redirect(location) {
   return new Response(null, {
@@ -48,14 +50,30 @@ export default async (req) => {
     return errorRedirect(origin, "method");
   }
 
-  const capacity = await ordersAtCapacity();
-  if (capacity.atCapacity) {
+  const capacity = await orderCapacityStatus();
+  if (!capacity.ordersOpen) {
     return errorRedirect(origin, "paused");
   }
 
   const secretKey = Netlify.env.get("STRIPE_SECRET_KEY");
   if (!secretKey) {
     return errorRedirect(origin, "server");
+  }
+  const stripe = new Stripe(secretKey);
+
+  // Orders are only counted once paid, so unpaid checkouts still open (they
+  // expire after OPEN_SESSION_MINUTES) hold the last few shirts too. Fails
+  // open like the count itself.
+  // shortcut: sees at most 100 open sessions, enough while caps are small.
+  if (capacity.remaining != null) {
+    try {
+      const open = await stripe.checkout.sessions.list({ status: "open", limit: 100 });
+      if (open.data.length >= capacity.remaining) {
+        return errorRedirect(origin, "held");
+      }
+    } catch (err) {
+      console.error("Open session count failed; failing open:", err);
+    }
   }
 
   let payload;
@@ -76,12 +94,16 @@ export default async (req) => {
   }
 
   const text = textResult.text;
-  const stripe = new Stripe(secretKey);
   const metadata = { size, custom_text: text };
 
   try {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
+      // Card only (includes Apple/Google Pay): delayed methods like BECS
+      // complete checkout before the money arrives.
+      payment_method_types: ["card"],
+      // Stripe's minimum is 30 min after creation; +1 for clock skew.
+      expires_at: Math.floor(Date.now() / 1000) + OPEN_SESSION_MINUTES * 60,
       line_items: [
         {
           quantity: 1,

@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { ordersFileApi, readOrdersFile } from "./_shared/constants.js";
 
 function json(status, body) {
   return new Response(JSON.stringify(body), {
@@ -7,25 +8,10 @@ function json(status, body) {
   });
 }
 
-const FILE_PATH = "orders/orders.jsonl";
-
 async function recordOrder(session) {
-  const repo = Netlify.env.get("GH_ORDERS_REPO"); // EasySimpleCool/talkingshirt-orders
-  const token = Netlify.env.get("GH_TOKEN");
-  if (!repo || !token) throw new Error("Missing GH_ORDERS_REPO / GH_TOKEN");
-
-  // size + text come from checkout metadata (set in create-checkout.js);
-  // description regex is a fallback if metadata is ever absent.
-  let size = session.metadata?.size;
-  let text = session.metadata?.custom_text;
-  if (!size || !text) {
-    const desc = session?.display_items?.[0]?.custom?.description ?? "";
-    const m = desc.match(/Size\s+(\S+)\s*[—–-]\s*[“"](.+)[”"]/);
-    if (m) {
-      size = size || m[1];
-      text = text || m[2];
-    }
-  }
+  // size + text come from checkout metadata (set in create-checkout.js).
+  const size = session.metadata?.size;
+  const text = session.metadata?.custom_text;
   if (!text) throw new Error(`No custom text on session ${session.id}`);
 
   const order = {
@@ -39,23 +25,8 @@ async function recordOrder(session) {
     ts: new Date().toISOString(),
   };
 
-  const api = `https://api.github.com/repos/${repo}/contents/${FILE_PATH}`;
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Accept: "application/vnd.github+json",
-    "User-Agent": "talkingshirt-webhook",
-  };
-
-  let existing = "";
-  let sha;
-  const getRes = await fetch(api, { headers });
-  if (getRes.status === 200) {
-    const file = await getRes.json();
-    existing = atob(file.content.replace(/\n/g, ""));
-    sha = file.sha;
-  } else if (getRes.status !== 404) {
-    throw new Error(`GitHub GET failed: ${getRes.status}`);
-  }
+  const { api, headers } = ordersFileApi();
+  const { text: existing, sha } = await readOrdersFile();
 
   // Stripe retries webhooks — never record the same session twice
   if (existing.includes(session.id)) return { ...order, duplicate: true };

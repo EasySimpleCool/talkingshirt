@@ -5,7 +5,32 @@
 
 // Same capacity logic the checkout guard runs, so the rendered page and
 // create-checkout can never disagree about whether orders are open.
-import { orderCapacityStatus } from "../functions/_shared/constants.js";
+import {
+  UNIT_AMOUNT_CENTS,
+  orderCapacityStatus,
+} from "../functions/_shared/constants.js";
+
+// create-checkout bounces failures back to /?checkout_error=<code>. The
+// message replaces the chest placeholder, so it's short enough for the
+// print box and visible as soon as the intro finishes.
+const CHECKOUT_NOTICES = {
+  paused: "Sold out",
+  held: "Back soon",
+};
+const DEFAULT_CHECKOUT_NOTICE = "Try again";
+
+// Reused for a minute so page views don't each spend a GitHub API call
+// (5,000/hour per token, shared with the webhook). Checkout reads fresh.
+const STATUS_TTL_MS = 60_000;
+let cachedStatus;
+let cachedAt = 0;
+async function orderStatus() {
+  if (!cachedStatus || Date.now() - cachedAt > STATUS_TTL_MS) {
+    cachedStatus = await orderCapacityStatus();
+    cachedAt = Date.now();
+  }
+  return cachedStatus;
+}
 
 function escapeHtml(s) {
   return String(s)
@@ -37,12 +62,23 @@ function renderStockLeft(status) {
   return `<span class="stock-left type-small">${escapeHtml(status.remaining)} Left</span>`;
 }
 
+// Label built from the charged price; the static text in index.html is only
+// the no-edge fallback (local dev).
 function rewriteOrderButton(html, status) {
-  const label = status.ordersOpen ? "Order | $23" : "Orders paused";
+  const label = status.ordersOpen ? `Order | $${UNIT_AMOUNT_CENTS / 100}` : "Orders paused";
   const disabled = status.ordersOpen ? "" : " disabled aria-disabled=\"true\"";
   return html.replace(
-    /<button([^>]*class="button[^"]*"[^>]*)>\s*Order \| \$23\s*<\/button>/,
+    /<button([^>]*class="button[^"]*"[^>]*)>[^<]*<\/button>/,
     `<button$1${disabled}>${label}</button>`,
+  );
+}
+
+function addCheckoutNotice(html, code) {
+  if (!code) return html;
+  const notice = CHECKOUT_NOTICES[code] ?? DEFAULT_CHECKOUT_NOTICE;
+  return html.replace(
+    '<div class="stage"',
+    `<div class="stage" data-notice="${escapeHtml(notice)}"`,
   );
 }
 
@@ -53,7 +89,7 @@ export default async (request, context) => {
 
   let status;
   try {
-    status = await orderCapacityStatus();
+    status = await orderStatus();
   } catch (err) {
     console.error("orderStatus failed; serving origin:", err);
     return originResponse;
@@ -64,6 +100,7 @@ export default async (request, context) => {
     .replace("<!--ORDER_STATE_POST-->", renderStatusPost(status))
     .replace("<!--STOCK_LEFT-->", renderStockLeft(status));
   html = rewriteOrderButton(html, status);
+  html = addCheckoutNotice(html, new URL(request.url).searchParams.get("checkout_error"));
 
   return new Response(html, {
     status: 200,
