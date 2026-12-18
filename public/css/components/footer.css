@@ -10,7 +10,7 @@
   background: var(--output-color-bg);
   border-top: var(--comp-border-width) solid var(--output-color-faint);
   transform: translateY(100%);
-  transition: transform var(--motion-drawer-dur) var(--motion-ease);
+  transition: transform var(--output-motion-duration-base) var(--motion-ease-out);
 }
 
 .footer-slider--static .footer {

@@ -43,8 +43,8 @@ body {
   /* No transform transition: the browser's own viewport shift is instant,
      so following it late is what made the header jump. */
   transition:
-    padding-bottom var(--motion-drawer-dur) var(--motion-ease),
-    height var(--motion-drawer-dur) var(--motion-ease);
+    padding-bottom var(--output-motion-duration-base) var(--motion-ease-out),
+    height var(--output-motion-duration-base) var(--motion-ease-out);
 }
 
 body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
@@ -52,8 +52,6 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
 }
 
 :root {
-  --intro-ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
-
   /* Shirt sized so the asset's red chest guide (22% of asset width)
      fills ~80% of the viewport. 80vw / 22% ≈ 364vw. */
   --tshirt-size: 364vw;
@@ -120,8 +118,8 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   transform: translate(-50%, calc(-1 * var(--chest-top)));
   container-type: inline-size;
   transition:
-    width var(--motion-slide-dur) var(--motion-ease),
-    transform var(--motion-slide-dur) var(--motion-ease);
+    width var(--output-motion-duration-slow) var(--motion-ease-out),
+    transform var(--output-motion-duration-slow) var(--motion-ease-out);
 }
 
 .stage.is-zoomed-out .tshirt-container {
@@ -145,8 +143,8 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   opacity: 0;
   transform: translateY(10%);
   transition:
-    transform 500ms var(--intro-ease-out-quart),
-    opacity 500ms var(--intro-ease-out-quart);
+    transform var(--output-motion-duration-slow) var(--motion-ease-out),
+    opacity var(--output-motion-duration-slow) var(--output-motion-easing-linear);
 }
 
 .stage.intro-deleting .tshirt-image,
@@ -189,8 +187,8 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   padding: 0;
   pointer-events: none;
   transition:
-    color 400ms var(--intro-ease-out-quart),
-    -webkit-text-fill-color 400ms var(--intro-ease-out-quart);
+    color var(--output-motion-duration-base) var(--motion-ease-out),
+    -webkit-text-fill-color var(--output-motion-duration-base) var(--motion-ease-out);
 }
 
 /* Shrink-wrap to content so an empty field's caret lands after the placeholder; unsupported browsers keep the full-width centred input. */
@@ -224,8 +222,8 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
   -webkit-text-fill-color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
   transition:
-    color var(--motion-dissolve-dur) var(--motion-dissolve-ease),
-    -webkit-text-fill-color var(--motion-dissolve-dur) var(--motion-dissolve-ease);
+    color var(--output-motion-duration-slow) var(--output-motion-easing-linear),
+    -webkit-text-fill-color var(--output-motion-duration-slow) var(--output-motion-easing-linear);
 }
 
 .stage:not(.intro-done) .chest-text::placeholder {
@@ -291,8 +289,8 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity var(--motion-dissolve-dur) var(--motion-dissolve-ease),
-    visibility 0s linear var(--motion-dissolve-dur);
+    opacity var(--output-motion-duration-slow) var(--output-motion-easing-linear),
+    visibility 0s linear var(--output-motion-duration-slow);
 }
 
 .stage.intro-done:has(.chest-text:not(:placeholder-shown)):not(:has(.chest-text:focus)) .zoom-toggle {
@@ -327,18 +325,18 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
 
 /* -------------------------- About panel (checkbox) ----------------------
    Stage and footer transitions split: about panel is a page-wide
-   translateX at --motion-slide-dur (1s); the footer drawer is a small
-   fixed-bar translateY at --motion-drawer-dur (300ms). */
+   translateX at --output-motion-duration-slow; the footer drawer is a small
+   fixed-bar translateY at --output-motion-duration-base. */
 .order-form .stage {
   transition:
-    transform var(--motion-slide-dur) var(--motion-ease),
-    opacity var(--motion-fade-dur) var(--motion-ease);
+    transform var(--output-motion-duration-slow) var(--motion-ease-out),
+    opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear);
 }
 
 .order-form .footer-slider {
   transition:
-    transform var(--motion-drawer-dur) var(--motion-ease),
-    opacity var(--motion-fade-dur) var(--motion-ease);
+    transform var(--output-motion-duration-base) var(--motion-ease-out),
+    opacity var(--output-motion-duration-base) var(--output-motion-easing-linear);
 }
 
 /* Footer parked below the viewport until the intro has finished AND

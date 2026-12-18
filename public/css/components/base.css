@@ -18,15 +18,11 @@ body {
   --output-color-on-accent: var(--output-color-default-on-accent);
 }
 
-/* TODO: placeholder — replace with motion/* from CDN once shipped. */
+/* Durations and linear come straight from the motion tokens. The ease-out
+   token ships as bare numbers, so it's wrapped once here.
+   TODO: drop this alias once the token includes cubic-bezier(). */
 :root {
-  --motion-slide-dur: 1000ms;
-  --motion-fade-dur: 250ms;
-  --motion-dissolve-dur: 500ms;
-  /* Linear: the shared ease-out is 80% done in the first quarter, so fade-ins looked instant. */
-  --motion-dissolve-ease: linear;
-  --motion-drawer-dur: 300ms;
-  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-ease-out: cubic-bezier(var(--output-motion-easing-ease-out));
   /* TODO: placeholder — ship comp/border/width from CDN. */
   --comp-border-width: 1px;
   /* TODO: placeholder — ship comp/nav/icon-size from CDN. */

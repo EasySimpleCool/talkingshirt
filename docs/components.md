@@ -61,7 +61,7 @@ Landing animation: [`/css/landing.css`](../public/css/landing.css) — code-only
 | `--comp-border-width` | 1px borders |
 | `--comp-nav-icon-size` | IconText icon size |
 | `--comp-link-underline-offset` | Underlined labels / links |
-| `--motion-slide-dur`, `--motion-fade-dur`, `--motion-ease` | Transitions until motion tokens ship |
+| `--motion-ease-out` | Wraps `--output-motion-easing-ease-out` in `cubic-bezier()` until the token does |
 
 ### Still to add in ts-tokens
 
