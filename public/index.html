@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="color-scheme" content="light" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-visual" />
     <meta
       name="format-detection"
       content="telephone=no, email=no, address=no, date=no"
@@ -30,6 +30,21 @@
     <link rel="stylesheet" href="/css/main.css" />
     <link rel="stylesheet" href="/css/landing.css" />
     <script>
+      // Pin the page to the visible area: the keyboard covers the page in
+      // every browser (resizes-visual), and body follows --vv-* in CSS.
+      const vv = window.visualViewport;
+      if (vv) {
+        const pin = () => {
+          // shortcut: skipped while pinch-zoomed so body doesn't shrink to the zoomed area; revisit if zoomed typing breaks.
+          if (Math.abs(vv.scale - 1) > 0.01) return;
+          document.documentElement.style.setProperty("--vv-height", `${vv.height}px`);
+          document.documentElement.style.setProperty("--vv-top", `${vv.offsetTop}px`);
+        };
+        vv.addEventListener("resize", pin);
+        vv.addEventListener("scroll", pin);
+        pin();
+      }
+
       // Intro typewriter: types "Talk some sh*rt" into the chest input,
       // deletes it, raises the shirt, sets the placeholder and focuses
       // the input. On first real keystroke the placeholder is cleared to
