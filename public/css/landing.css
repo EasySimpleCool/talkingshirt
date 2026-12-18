@@ -144,7 +144,7 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   transform: translateY(10%);
   transition:
     transform var(--output-motion-duration-slow) var(--motion-ease-out),
-    opacity var(--output-motion-duration-slow) var(--output-motion-easing-linear);
+    opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear);
 }
 
 .stage.intro-deleting .tshirt-image,
@@ -187,8 +187,9 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   padding: 0;
   pointer-events: none;
   transition:
-    color var(--output-motion-duration-base) var(--motion-ease-out),
-    -webkit-text-fill-color var(--output-motion-duration-base) var(--motion-ease-out);
+    color var(--output-motion-duration-fast) var(--motion-ease-out),
+    -webkit-text-fill-color var(--output-motion-duration-fast) var(--motion-ease-out),
+    --placeholder-mix var(--output-motion-duration-fast) var(--output-motion-easing-linear);
 }
 
 /* Shrink-wrap to content so an empty field's caret lands after the placeholder; unsupported browsers keep the full-width centred input. */
@@ -215,26 +216,29 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
 }
 
 /* "Click and type" placeholder — grey, same size/weight as typed text.
+   Its strength is --placeholder-mix, a registered property transitioned
+   on the input: Firefox doesn't run transitions on ::placeholder itself.
    Dissolves in when the intro ends; on touch it also dissolves out on
    focus, and the caret centres on the shirt instead of trailing the
    (now invisible) prompt. */
-.chest-text::placeholder {
-  color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
-  -webkit-text-fill-color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
-  transition:
-    color var(--output-motion-duration-slow) var(--output-motion-easing-linear),
-    -webkit-text-fill-color var(--output-motion-duration-slow) var(--output-motion-easing-linear);
+@property --placeholder-mix {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
 }
 
-.stage:not(.intro-done) .chest-text::placeholder {
-  color: transparent;
-  -webkit-text-fill-color: transparent;
+.chest-text::placeholder {
+  color: color-mix(in srgb, var(--output-color-bg) var(--placeholder-mix), transparent);
+  -webkit-text-fill-color: color-mix(in srgb, var(--output-color-bg) var(--placeholder-mix), transparent);
+}
+
+.stage.intro-done .chest-text {
+  --placeholder-mix: 45%;
 }
 
 @media (hover: none), (pointer: coarse) {
-  .chest-text:focus::placeholder {
-    color: transparent;
-    -webkit-text-fill-color: transparent;
+  .stage.intro-done .chest-text:focus {
+    --placeholder-mix: 0%;
   }
 
   .chest-text:focus:placeholder-shown {
@@ -265,7 +269,6 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
 @media (prefers-reduced-motion: reduce) {
   .tshirt-image,
   .chest-text,
-  .chest-text::placeholder,
   .tshirt-container {
     transition: none;
   }
@@ -289,8 +292,8 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity var(--output-motion-duration-slow) var(--output-motion-easing-linear),
-    visibility 0s linear var(--output-motion-duration-slow);
+    opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear),
+    visibility 0s linear var(--output-motion-duration-fast);
 }
 
 .stage.intro-done:has(.chest-text:not(:placeholder-shown)):not(:has(.chest-text:focus)) .zoom-toggle {
@@ -336,7 +339,7 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
 .order-form .footer-slider {
   transition:
     transform var(--output-motion-duration-base) var(--motion-ease-out),
-    opacity var(--output-motion-duration-base) var(--output-motion-easing-linear);
+    opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear);
 }
 
 /* Footer parked below the viewport until the intro has finished AND
