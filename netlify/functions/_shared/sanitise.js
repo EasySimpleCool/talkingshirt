@@ -1,4 +1,4 @@
-import { MAX_TEXT_LENGTH } from "./constants.js";
+import { ALLOWED_TEXT, MAX_TEXT_LENGTH, MIN_TEXT_LENGTH } from "./constants.js";
 
 /**
  * Trim and validate custom chest text from checkout payload.
@@ -10,6 +10,12 @@ export function sanitiseCustomText(rawText) {
 
   if (text.length === 0) {
     return { ok: false, error: "Custom text is required" };
+  }
+  if (!ALLOWED_TEXT.test(text)) {
+    return { ok: false, error: "Custom text can only use letters, numbers and spaces" };
+  }
+  if (text.length < MIN_TEXT_LENGTH) {
+    return { ok: false, error: "Custom text is too short" };
   }
   if (text.length > MAX_TEXT_LENGTH) {
     return { ok: false, error: "Custom text is too long" };

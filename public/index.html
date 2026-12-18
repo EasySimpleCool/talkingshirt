@@ -73,8 +73,33 @@
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         // Mouse/trackpad devices get a field that's already focused, so no need to ask for a click.
         const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
-        // A failed checkout's notice (data-notice, set by the home edge function) replaces the prompt.
-        const prompt = stage.dataset.notice || (desktop ? "Type" : "Click & type");
+        // Placeholder follows focus: unfocused invites a click or tap, and
+        // the desktop field (focused for you) says "Type" until the first
+        // keystroke. Touch hides it on focus in CSS, so its text never
+        // changes. A failed checkout's notice (data-notice, set by the home
+        // edge function) replaces all of it.
+        const notice = stage.dataset.notice;
+        const idle = desktop ? "Click & type" : "Tap & type";
+        let typed = false;
+        const label = () =>
+          notice || (desktop && document.activeElement === input ? (typed ? " " : "Type") : idle);
+        // Swaps the text only while it's faded out, so the field's
+        // shrink-wrapped width can't visibly jump.
+        const fadeMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--output-motion-duration-fast"));
+        let swapping = false;
+        const sync = async () => {
+          if (swapping) return;
+          swapping = true;
+          while (input.placeholder !== label()) {
+            const visible = stage.classList.contains("intro-done");
+            if (visible) { input.style.setProperty("--placeholder-mix", "0%"); await sleep(fadeMs); }
+            input.placeholder = label();
+            input.style.removeProperty("--placeholder-mix");
+          }
+          swapping = false;
+        };
+        input.addEventListener("focus", sync);
+        input.addEventListener("blur", sync);
         // Zoom toggles the stage class. Focusing the field (tapping or
         // clicking the shirt text) zooms back in so typing is never tiny;
         // desktop also refocuses on zoom-in, touch doesn't (keyboard).
@@ -99,15 +124,28 @@
           // The label's own click would refocus the field without preventScroll.
           box?.addEventListener("click", (e) => { if (e.target !== input) e.preventDefault(); });
         }
-        input.addEventListener("input", () => { input.placeholder = " "; }, { once: true });
+        input.addEventListener("input", () => { typed = true; sync(); }, { once: true });
+        // Letters, numbers and spaces only: anything else is stripped as it's
+        // typed or pasted, keeping the caret where it was. Same rule as
+        // ALLOWED_TEXT in netlify/functions/_shared/constants.js.
+        const DISALLOWED = /[^\p{L}\p{Nd} ]/gu;
+        input.addEventListener("input", () => {
+          const v = input.value;
+          const clean = v.replace(DISALLOWED, "");
+          if (clean === v) return;
+          const caret = input.selectionStart;
+          const pos = v.slice(0, caret).replace(DISALLOWED, "").length;
+          input.value = clean;
+          input.setSelectionRange(pos, pos);
+        });
         // Enter / mobile "Done" only closes the keyboard; ordering is the Order button's job.
         input.addEventListener("keydown", (e) => {
           if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); input.blur(); }
         });
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
           stage.classList.add("intro-deleting", "intro-done");
-          input.placeholder = prompt;
           if (desktop) input.focus({ preventScroll: true });
+          input.placeholder = label();
           return;
         }
         const phrase = "Talk some sh*rt";
@@ -117,13 +155,13 @@
         await sleep(500);
         stage.classList.add("intro-deleting");
         for (let i = phrase.length - 1; i >= 0; i--) { input.value = phrase.slice(0, i); await sleep(charMs); }
-        // Set while still transparent, so intro-done only has to dissolve it in.
-        input.placeholder = prompt;
-        await sleep(500);
-        stage.classList.add("intro-done");
-        // Touch stays unfocused: the prompt hides on focus there, and the
+        // Focus and set the final text while still transparent, so
+        // intro-done only has to dissolve it in. Touch stays unfocused: the
         // keyboard can't open without a tap anyway.
         if (desktop) input.focus({ preventScroll: true });
+        input.placeholder = label();
+        await sleep(500);
+        stage.classList.add("intro-done");
       });
     </script>
   </head>
@@ -238,6 +276,8 @@
                 class="chest-text"
                 name="text"
                 maxlength="12"
+                pattern="\s*\S.+\S\s*"
+                title="At least 3 characters"
                 enterkeyhint="done"
                 placeholder=" "
                 required

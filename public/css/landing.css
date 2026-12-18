@@ -13,6 +13,12 @@ body {
   overscroll-behavior: none;
 }
 
+/* hidden still scrolls programmatically, so focusing something parked
+   off-screen (Tab) slid the whole page up by the header's height. */
+body {
+  overflow: clip;
+}
+
 /* No double-tap zoom on touch (quick taps on the zoom toggle or shirt
    text would otherwise zoom the page). Pinch-zoom still works.
    touch-action intersects down the tree, so this covers every element. */
@@ -21,8 +27,8 @@ html {
 }
 
 /* Body reserves space for the fixed header always, and for the fixed
-   footer only once the intro has finished AND the input has real
-   content. padding-bottom transitions on the same drawer timing as
+   footer only once the intro has finished AND the input is valid
+   (required + 3 characters, see the pattern on the input). padding-bottom transitions on the same drawer timing as
    the footer slide so the stage-shrink and footer-slide stay in sync.
    Body is pinned to the visual viewport (--vv-* set by JS) so the mobile
    keyboard can't scroll the page away; the transform also makes body
@@ -47,7 +53,7 @@ body {
     height var(--output-motion-duration-base) var(--motion-ease-out);
 }
 
-body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
+body:has(.stage.intro-done .chest-text:valid) {
   padding-bottom: var(--comp-section-md-height);
 }
 
@@ -182,14 +188,15 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   border: none;
   background: transparent;
   text-align: center;
-  caret-color: var(--output-color-bg);
+  caret-color: transparent;
   font-family: inherit;
   padding: 0;
   pointer-events: none;
   transition:
     color var(--output-motion-duration-fast) var(--motion-ease-out),
     -webkit-text-fill-color var(--output-motion-duration-fast) var(--motion-ease-out),
-    --placeholder-mix var(--output-motion-duration-fast) var(--output-motion-easing-linear);
+    --placeholder-mix var(--output-motion-duration-fast) var(--output-motion-easing-linear),
+    caret-color var(--output-motion-duration-fast) var(--output-motion-easing-linear);
 }
 
 /* Shrink-wrap to content so an empty field's caret lands after the placeholder; unsupported browsers keep the full-width centred input. */
@@ -211,8 +218,10 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   -webkit-text-fill-color: var(--output-color-bg);
 }
 
+/* Caret dissolves in with the placeholder; focus can land earlier on desktop. */
 .stage.intro-done .chest-text {
   pointer-events: auto;
+  caret-color: var(--output-color-bg);
 }
 
 /* "Click and type" placeholder — grey, same size/weight as typed text.
@@ -277,8 +286,9 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
 /* ------------------------------ Zoom toggle ------------------------------
    IconText button pinned 24px above the stage bottom; part of the canvas
    exception, so it sits absolutely in the stage. Shown once the intro is
-   done and there's text. On touch it also waits for the keyboard to close
-   (field blurred); desktop keeps the field focused, so it shows anyway. */
+   done and the text is valid (3+ characters), arriving together with the
+   footer. On touch it also waits for the keyboard to close (field
+   blurred); desktop keeps the field focused, so it shows anyway. */
 .zoom-toggle {
   position: absolute;
   bottom: var(--output-number-static-24);
@@ -296,14 +306,14 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
     visibility 0s linear var(--output-motion-duration-fast);
 }
 
-.stage.intro-done:has(.chest-text:not(:placeholder-shown)):not(:has(.chest-text:focus)) .zoom-toggle {
+.stage.intro-done:has(.chest-text:valid):not(:has(.chest-text:focus)) .zoom-toggle {
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .stage.intro-done:has(.chest-text:not(:placeholder-shown)) .zoom-toggle {
+  .stage.intro-done:has(.chest-text:valid) .zoom-toggle {
     opacity: 1;
     visibility: visible;
     transition-delay: 0s;
@@ -339,20 +349,25 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
 .order-form .footer-slider {
   transition:
     transform var(--output-motion-duration-base) var(--motion-ease-out),
-    opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear);
+    opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear),
+    visibility 0s linear var(--output-motion-duration-fast);
 }
 
 /* Footer parked below the viewport until the intro has finished AND
-   the chest input has real content. */
+   the chest input is valid (3+ characters). visibility keeps its controls out
+   of the Tab order while parked; hiding waits for the fade. */
 .order-form .footer-slider {
   opacity: 0;
   transform: translateY(100%);
+  visibility: hidden;
   pointer-events: none;
 }
 
-.order-form:has(.stage.intro-done .chest-text:not(:placeholder-shown)) .footer-slider {
+.order-form:has(.stage.intro-done .chest-text:valid) .footer-slider {
   opacity: 1;
   transform: translateY(0);
+  visibility: visible;
+  transition-delay: 0s;
   pointer-events: auto;
 }
 
