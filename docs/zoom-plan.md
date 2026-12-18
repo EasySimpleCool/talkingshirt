@@ -1,18 +1,18 @@
 # Zoom function: handoff notes
 
-Branch: `zoom`. Built (uncommitted): `.zoom-toggle` in `public/index.html`, sizing and toggle styles in `public/css/landing.css`, colour variable and zoom icons in `public/css/components/icon-text.css`.
+Branch: `zoom`. Built (uncommitted): `.zoom-toggle` in `public/index.html`, sizing and toggle styles in `public/css/landing.css`, colour variable in `public/css/components/icon-text.css`, zoom icons in the inline sprite (`docs/icons.md`).
 
 Figma: file `Bt6SsalunRxMWEEfY1ptlg` ("Designs"). Mobile section `2258:4427`, desktop section `2261:4734`.
 
 ## Assets
 
-- `public/assets/images/zoom-in.svg` and `zoom-out.svg` (24×24, fill `#424242`; the fill is irrelevant because IconText masks it).
+- `public/assets/images/zoom-in.svg` and `zoom-out.svg` (24×24, fill `#424242`; `npm run icons` swaps the fill for `currentColor` when it builds the sprite).
 
 ## The control is an IconText
 
-In Figma the zoom control is an instance of IconText, so in code it is the same IconText markup as the header's About toggle (`public/index.html`): `.icon-text` with `data-row data-gap="2xs"`, a `.icon-text__label.type-small`, then a masked `.icon-text__icon`. No new component is needed. The only additions are:
+In Figma the zoom control is an instance of IconText, so in code it is the same IconText markup as the header's About toggle (`public/index.html`): `.icon-text` with `data-row data-gap="2xs"`, a `.icon-text__label.type-small`, then an inline-SVG `.icon-text__icon`. No new component is needed. The only additions are:
 
-- `.icon-text__icon--zoom-in` and `--zoom-out` modifier rules in `public/css/components/icon-text.css`.
+- `zoom-in` and `zoom-out` in the `ICONS` list in `scripts/icons.mjs`, drawn as `<use href="#icon-zoom-in" />` / `#icon-zoom-out`.
 - A colour variant for use on the shirt (see Colour). IconText currently hard-wires `--output-color-fg` on both the label and the icon.
 
 ## Decided

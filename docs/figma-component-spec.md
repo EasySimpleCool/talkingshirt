@@ -17,12 +17,12 @@ Code names: [`design-audit/name-map.yaml`](../design-audit/name-map.yaml). Figma
 | Property | Figma type | Values / notes | Code |
 |----------|------------|----------------|------|
 | `Label` | TEXT | e.g. About, Close | `.icon-text__label` |
-| `Icon` | VARIANT or INSTANCE_SWAP | About → `ball.svg`, Close → `close.svg` | `.icon-text__icon` modifier (`--ball` / `--close`) |
+| `Icon` | VARIANT or INSTANCE_SWAP | About → `ball`, Close → `close` | symbol id in `<use href="#icon-…">` (see [icons.md](icons.md)) |
 
 **Template:** [`code-connect/IconText.figma.ts`](../code-connect/IconText.figma.ts)  
 **HTML:** inline in [`IconText.stories.js`](../stories/figma/IconText.stories.js)
 
-If `Icon` is VARIANT (not swap), use: `About`, `Close` mapping to the `icon-text__icon--ball` and `icon-text__icon--close` modifier classes (each sets a `--icon-text-mask` to the matching SVG).
+If `Icon` is VARIANT (not swap), use: `About`, `Close` mapping to the `icon-ball` and `icon-close` symbol ids, drawn as `<svg class="icon-text__icon" aria-hidden="true"><use href="#icon-ball" /></svg>`.
 
 ## Button
 

@@ -17,7 +17,7 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['netlify/**/*.test.js'],
+          include: ['netlify/**/*.test.js', 'scripts/**/*.test.js'],
           environment: 'node',
         },
       },

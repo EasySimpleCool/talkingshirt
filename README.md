@@ -39,7 +39,8 @@ public/
   css/main.css           # Component CSS bundle
   css/landing.css        # Landing-only styles + CSS-only intro (index.html)
   css/components/        # Hand-written component CSS
-  assets/images/         # SVG, PNG
+  assets/images/         # SVG, PNG (icon SVGs are built into the pages: npm run icons)
+scripts/                 # Dev server; icon sprite builder (docs/icons.md)
 netlify/functions/       # Stripe checkout, webhook, confirmation-page render
 netlify/edge-functions/  # Home page: injects order state into index.html
 stories/figma/           # Storybook stories (Figma components)

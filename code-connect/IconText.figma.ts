@@ -13,9 +13,10 @@ const instance = figma.selectedInstance;
 
 const label = instance.getString("Label");
 
-const iconModifier = instance.getEnum("Icon", {
-  About: "icon-text__icon--ball",
-  Close: "icon-text__icon--close",
+// Symbol id in the inline sprite (see docs/icons.md).
+const iconId = instance.getEnum("Icon", {
+  About: "icon-ball",
+  Close: "icon-close",
 });
 
 const iconSwap = instance.getInstanceSwap("Icon");
@@ -23,7 +24,7 @@ let iconPart;
 if (iconSwap && iconSwap.type === "INSTANCE") {
   iconPart = iconSwap.executeTemplate().example;
 } else {
-  iconPart = figma.code`<span class="icon-text__icon ${iconModifier}" aria-hidden="true"></span>`;
+  iconPart = figma.code`<svg class="icon-text__icon" aria-hidden="true"><use href="#${iconId}" /></svg>`;
 }
 
 export default {

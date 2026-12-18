@@ -33,7 +33,7 @@ const homeToggle =
   figma.code`
         <span class="header__toggle-state header__toggle-state--home icon-text" data-row data-gap="2xs">
           <span class="icon-text__label type-small">About</span>
-          <span class="icon-text__icon icon-text__icon--ball" aria-hidden="true"></span>
+          <svg class="icon-text__icon" aria-hidden="true"><use href="#icon-ball" /></svg>
         </span>`;
 
 const aboutToggle =
@@ -41,7 +41,7 @@ const aboutToggle =
   figma.code`
         <span class="header__toggle-state header__toggle-state--about icon-text" data-row data-gap="2xs">
           <span class="icon-text__label type-small">Close</span>
-          <span class="icon-text__icon icon-text__icon--close" aria-hidden="true"></span>
+          <svg class="icon-text__icon" aria-hidden="true"><use href="#icon-close" /></svg>
         </span>`;
 
 export default {

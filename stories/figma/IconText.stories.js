@@ -14,7 +14,7 @@ export default {
   },
   argTypes: {
     label: { control: "text" },
-    icon: { control: "text" },
+    icon: { control: "select", options: ["ball", "close", "zoom-in", "zoom-out"] },
   },
 };
 
@@ -25,7 +25,7 @@ function renderIconText({ label, icon }) {
   return renderHtml(`
     <span class="icon-text" data-row data-gap="2xs">
       <span class="icon-text__label type-small">${label}</span>
-      <span class="icon-text__icon" style="--icon-text-mask: url('${icon}')" aria-hidden="true"></span>
+      <svg class="icon-text__icon" aria-hidden="true"><use href="#icon-${icon}" /></svg>
     </span>
   `);
 }
@@ -33,7 +33,7 @@ function renderIconText({ label, icon }) {
 export const About = {
   args: {
     label: "About",
-    icon: "/assets/images/ball.svg",
+    icon: "ball",
   },
   render: renderIconText,
 };
@@ -41,7 +41,7 @@ export const About = {
 export const Close = {
   args: {
     label: "Close",
-    icon: "/assets/images/close.svg",
+    icon: "close",
   },
   render: renderIconText,
 };
