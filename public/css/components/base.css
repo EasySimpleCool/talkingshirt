@@ -23,6 +23,8 @@ body {
   --motion-slide-dur: 1000ms;
   --motion-fade-dur: 250ms;
   --motion-dissolve-dur: 500ms;
+  /* Linear: the shared ease-out is 80% done in the first quarter, so fade-ins looked instant. */
+  --motion-dissolve-ease: linear;
   --motion-drawer-dur: 300ms;
   --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* TODO: placeholder — ship comp/border/width from CDN. */

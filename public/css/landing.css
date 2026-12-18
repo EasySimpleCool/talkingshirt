@@ -224,8 +224,8 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
   -webkit-text-fill-color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
   transition:
-    color var(--motion-dissolve-dur) var(--motion-ease),
-    -webkit-text-fill-color var(--motion-dissolve-dur) var(--motion-ease);
+    color var(--motion-dissolve-dur) var(--motion-dissolve-ease),
+    -webkit-text-fill-color var(--motion-dissolve-dur) var(--motion-dissolve-ease);
 }
 
 .stage:not(.intro-done) .chest-text::placeholder {
@@ -291,7 +291,7 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity var(--motion-dissolve-dur) var(--motion-ease),
+    opacity var(--motion-dissolve-dur) var(--motion-dissolve-ease),
     visibility 0s linear var(--motion-dissolve-dur);
 }
 
