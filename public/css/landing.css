@@ -19,7 +19,7 @@ body {
   overflow: clip;
 }
 
-/* No double-tap zoom on touch (quick taps on the zoom toggle or shirt
+/* No double-tap zoom on touch (quick taps on the pencil or shirt
    text would otherwise zoom the page). Pinch-zoom still works.
    touch-action intersects down the tree, so this covers every element. */
 html {
@@ -64,9 +64,14 @@ body:has(.stage.is-zoomed-out) {
 
   /* Zoomed out (preview), the whole 900×900 square fills the width less the
      section gutters, kept clear of the pencil (24px icon + 24px inset, both
-     above and below since the square is centred). Resolved on
-     .tshirt-container, so cqh is the stage's height. */
-  --zoom-out-size: min(100vw - 2 * var(--comp-section-md-h-pad), 100cqh - 4 * var(--output-number-static-24));
+     above and below since the square is centred). Sized from the viewport
+     (stage height with header and footer in), not the stage: the stage is
+     short while the keyboard is still closing and the footer is still
+     sliding in, and the shirt would chase it. svh ignores the keyboard. */
+  --zoom-out-size: min(
+    100vw - 2 * var(--comp-section-md-h-pad),
+    100svh - 2 * var(--comp-section-md-height) - 4 * var(--output-number-static-24)
+  );
 
   /* Chest coordinates inside the 900×900 shirt asset. */
   --chest-top: 27%;
@@ -175,10 +180,13 @@ body:has(.stage.is-zoomed-out) {
   cursor: text;
 }
 
-/* Finger-sized target around the word: in preview it is only ~12px tall. */
+/* Finger-sized target around the word: in preview it is only ~12px tall.
+   z-index -1 keeps it behind the field, so presses on the word itself still
+   reach the input and place the caret. */
 .chest-text-container::before {
   content: "";
   position: absolute;
+  z-index: -1;
   inset: calc(-1 * var(--output-number-static-24));
 }
 
@@ -292,8 +300,8 @@ body:has(.stage.is-zoomed-out) {
 
 /* ----------------------------- Edit controls -----------------------------
    Part of the canvas exception, so they sit absolutely in the stage, 24px
-   in from its edges. Editing (field focused, something typed): the
-   character count at the top and the clear button at the bottom, in
+   in from its edges. Editing (field focused): the character count at the
+   top, and once something is typed the clear button at the bottom, in
    --output-color-bg-alt on the shirt. Preview: the pencil in the clear
    button's slot. visibility keeps hidden ones out of the Tab order. */
 .char-count,
@@ -339,7 +347,28 @@ body:has(.stage.is-zoomed-out) {
   --icon-text-color: var(--output-color-bg-alt);
 }
 
-.stage.intro-done:has(.chest-text:focus:not(:placeholder-shown)) :is(.char-count, .clear-text),
+.edit-toggle {
+  --icon-text-color: var(--output-color-fg-alt);
+}
+
+/* Desktop (same test as the print box sizing): the count and clear button
+   sit 24px off the typed text instead of at the stage edges. While editing
+   the text is on the stage's vertical centre; --chest-text-height is its
+   height, set by the inline script. */
+@media (hover: hover) and (pointer: fine) {
+  .char-count {
+    top: auto;
+    bottom: calc(50% + var(--chest-text-height, 0px) / 2 + var(--output-number-static-24));
+  }
+
+  .clear-text {
+    bottom: auto;
+    top: calc(50% + var(--chest-text-height, 0px) / 2 + var(--output-number-static-24));
+  }
+}
+
+.stage.intro-done:has(.chest-text:focus) .char-count,
+.stage.intro-done:has(.chest-text:focus:not(:placeholder-shown)) .clear-text,
 .stage.is-zoomed-out .edit-toggle {
   opacity: 1;
   visibility: visible;

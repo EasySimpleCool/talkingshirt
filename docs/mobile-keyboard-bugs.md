@@ -41,7 +41,7 @@ Size the page to the visible area, the same way in every browser:
 ## Risks
 
 - **Desktop:** it should be unaffected, since the visible area there is just the window.
-- **Shirt sizing:** the desktop shirt reads `100vh` and the mobile zoomed-out size reads the stage height (`cqh`). Check that both still behave.
+- **Shirt sizing:** the desktop shirt reads `100vh` and the mobile preview size reads `100svh`, neither the live stage height, so the shirt doesn't chase the keyboard or the footer. Check that both still behave.
 - **Device testing:** a real keyboard can't be reproduced in browser emulation, so this needs testing on all three phones. Expect one or two tweaks, most likely Safari moving the visible area right after the input is tapped.
 - **Future Safari support:** WebKit committed `resizes-content` support on 2026-07-31; the release isn't known. When it ships, check whether step 1 still makes sense.
 
