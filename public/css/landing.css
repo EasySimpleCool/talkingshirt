@@ -12,6 +12,13 @@ body {
   height: 100%;
 }
 
+/* No double-tap zoom on touch (quick taps on the zoom toggle or shirt
+   text would otherwise zoom the page). Pinch-zoom still works.
+   touch-action intersects down the tree, so this covers every element. */
+html {
+  touch-action: manipulation;
+}
+
 /* Body reserves space for the fixed header always, and for the fixed
    footer only once the intro has finished AND the input has real
    content. padding-bottom transitions on the same drawer timing as
