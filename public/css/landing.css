@@ -33,19 +33,23 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
 :root {
   --intro-ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
 
-  /* Headline sized off viewport width so the 15-char phrase fills ~80%
-     of the screen on mobile. Capped at 72px for desktop. */
-  --intro-headline-size: clamp(28px, 10vw, 72px);
-
   /* Shirt sized so the asset's red chest guide (22% of asset width)
      fills ~80% of the viewport. 80vw / 22% ≈ 364vw. */
   --tshirt-size: 364vw;
+
+  /* Zoomed out, the whole 900×900 square fills the width, kept clear of
+     the zoom label (24px label + 24px inset, both above and below since
+     the square is centred). Resolved on .tshirt-container, so cqh is the
+     stage's height. */
+  --zoom-out-size: min(100vw, 100cqh - 4 * var(--output-number-static-24));
 
   /* Chest coordinates inside the 900×900 shirt asset. */
   --chest-top: 27%;
   --chest-left: 50%;
   --chest-width: 22%;
-  --chest-font-size: var(--intro-headline-size);
+  /* Print box (22% of shirt) = 8em, so the 15-char intro phrase fills it.
+     In cqw of .tshirt-container so the text scales with the zoom. */
+  --chest-font-size: 2.75cqw;
 }
 
 .visually-hidden {
@@ -83,7 +87,9 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
    input (nested inside it) stays visible from the first keystroke.
    Only the <img> fades + rises when JS adds .intro-deleting at the
    start of the delete phase. Translated by --chest-top (not -50%) so
-   the shirt's chest row lands on stage centre. */
+   the shirt's chest row lands on stage centre. Zoomed out, the square
+   is centred instead. Width animates (not scale) so the cqw chest text
+   follows the shirt. */
 .tshirt-container {
   position: absolute;
   top: 50%;
@@ -92,6 +98,14 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   aspect-ratio: 1 / 1;
   transform: translate(-50%, calc(-1 * var(--chest-top)));
   container-type: inline-size;
+  transition:
+    width var(--motion-slide-dur) var(--motion-ease),
+    transform var(--motion-slide-dur) var(--motion-ease);
+}
+
+.stage.is-zoomed-out .tshirt-container {
+  width: var(--zoom-out-size);
+  transform: translate(-50%, -50%);
 }
 
 .tshirt-wrapper {
@@ -187,18 +201,21 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   -webkit-text-fill-color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
 }
 
-/* Desktop (mouse/trackpad, same test as the placeholder copy): shirt is
-   2× the space between header and footer slot, so the hem crops off.
-   Sized from the viewport, not the stage, so it doesn't move when the
-   footer slides in. Font keeps mobile's ratio: print box (22% of shirt) = 8em. */
+/* Desktop (mouse/trackpad, same test as the placeholder copy): the print
+   box is up to 800px wide, and zoomed out the whole square shrinks to
+   that same width. --chest-box is capped so the zoomed-out square still
+   clears the label on short or narrow windows. Sized from the viewport
+   (stage height with the footer in), not the stage, so the shirt doesn't
+   resize when the footer slides in. */
 @media (hover: hover) and (pointer: fine) {
   :root {
-    --tshirt-size: calc((100vh - 2 * var(--comp-section-md-height)) * 2);
-    --chest-font-size: calc(var(--tshirt-size) * 0.22 / 8);
-  }
-  .tshirt-container {
-    top: 0;
-    transform: translateX(-50%);
+    --chest-box: min(
+      800px,
+      100vh - 2 * var(--comp-section-md-height) - 4 * var(--output-number-static-24),
+      100vw - 4 * var(--output-number-static-24)
+    );
+    --tshirt-size: calc(var(--chest-box) / 0.22);
+    --zoom-out-size: var(--chest-box);
   }
 }
 
@@ -206,9 +223,51 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
    the stage to .intro-done immediately. */
 @media (prefers-reduced-motion: reduce) {
   .tshirt-image,
-  .chest-text {
+  .chest-text,
+  .tshirt-container {
     transition: none;
   }
+}
+
+/* ------------------------------ Zoom toggle ------------------------------
+   IconText button pinned 24px above the stage bottom; part of the canvas
+   exception, so it sits absolutely in the stage. Shown once the intro is
+   done and there's text. On touch it also waits for the keyboard to close
+   (field blurred); desktop keeps the field focused, so it shows anyway. */
+.zoom-toggle {
+  position: absolute;
+  bottom: var(--output-number-static-24);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-fade-dur) var(--motion-ease),
+    visibility 0s linear var(--motion-fade-dur);
+}
+
+.stage.intro-done:has(.chest-text:not(:placeholder-shown)):not(:has(.chest-text:focus)) .zoom-toggle {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stage.intro-done:has(.chest-text:not(:placeholder-shown)) .zoom-toggle {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+}
+
+.stage.is-zoomed-out .zoom-toggle__state--zoomed-in,
+.stage:not(.is-zoomed-out) .zoom-toggle__state--zoomed-out {
+  display: none;
 }
 
 /* ------------------------------ Footer strip ----------------------------- */

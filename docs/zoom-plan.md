@@ -1,47 +1,49 @@
 # Zoom function: handoff notes
 
-Branch: `zoom`. Checkpoint `649b45f` (Enter / mobile Done closes the keyboard). Nothing zoom-specific is built yet.
+Branch: `zoom`. Built (uncommitted): `.zoom-toggle` in `public/index.html`, sizing and toggle styles in `public/css/landing.css`, colour variable and zoom icons in `public/css/components/icon-text.css`.
+
+Figma: file `Bt6SsalunRxMWEEfY1ptlg` ("Designs"). Mobile section `2258:4427`, desktop section `2261:4734`.
 
 ## Assets
 
 - `public/assets/images/zoom-in.svg` and `zoom-out.svg` (24×24, fill `#424242`; the fill is irrelevant because IconText masks it).
 
-## Existing pieces to reuse
+## The control is an IconText
 
-- `public/css/components/icon-text.css`: icons render as a CSS mask coloured by `background-color`, so adding `.icon-text__icon--zoom-in` and `--zoom-out` is two modifier rules. The header's About toggle in `public/index.html` is the markup example.
-- Shirt sizing lives in `public/css/landing.css` (`--tshirt-size`, `--chest-*` vars, desktop `@media (hover: hover) and (pointer: fine)` block).
+In Figma the zoom control is an instance of IconText, so in code it is the same IconText markup as the header's About toggle (`public/index.html`): `.icon-text` with `data-row data-gap="2xs"`, a `.icon-text__label.type-small`, then a masked `.icon-text__icon`. No new component is needed. The only additions are:
 
-## What the mockups specify
+- `.icon-text__icon--zoom-in` and `--zoom-out` modifier rules in `public/css/components/icon-text.css`.
+- A colour variant for use on the shirt (see Colour). IconText currently hard-wires `--output-color-fg` on both the label and the icon.
 
-**Mobile**
-1. Zoomed in: the shirt fills the stage, with "Type" / "Click & type" in the chest box.
-2. Keyboard open: no zoom control.
-3. Text typed and keyboard closed: "Zoom out" sits at the bottom of the stage.
-4. Zoomed out: the whole shirt fits the width, and "Zoom in" sits below it.
+## Decided
 
-**Desktop**
-1. The chest box is capped at **800px** wide, so it starts big and bold.
-2. Once text is typed, the footer and "Zoom out" appear.
-3. Zoomed out, the whole shirt shrinks to fill that chest-box width.
+| | Mobile (390 wide) | Desktop (1920×1080) |
+|---|---|---|
+| Zoomed in, print box | 80% of width (today's `364vw`, unchanged) | 800px (shirt drawn 3667px, 22% ≈ 807) |
+| Zoomed out | whole 900×900 image square fills the width | whole image square in an 800×800 `max-w` frame |
+| Label on the shirt (zoomed in) | `--output-color-on-accent` (#fff) | same |
+| Label on white (zoomed out) | `--output-color-fg` (#424242) | same |
 
-**Colour concern (from the user):** on the black shirt the label would need to be light, and on white dark grey. Preferred: the label clears the shirt and uses one dark grey.
+- **Label type:** `output/text/small` (`.type-small`), with a 4px gap (`data-gap="2xs"`) and a 24px icon.
+- **Label position:** centred horizontally, 24px above the stage bottom in every state. Use the Output token `--output-number-static-24`.
+- **Zoomed out:** the label sits directly under the image square.
+- **When shown:** only after the intro, once there is text and the keyboard is closed. With the keyboard open and text typed, the footer shows above the keyboard but there is no zoom control (mobile frame 3).
+- **Transition:** animated scale around the chest text, using the existing `--motion-*` tokens. None under `prefers-reduced-motion`.
+- **Print box vertical position:** the chest line sits about at the stage's vertical centre in every zoomed-in frame.
 
-## Open questions (unanswered)
+- **800px is a cap.** On desktop, `--chest-box` is `min(800px, …)` against the viewport height (stage with the footer in) and width, leaving room for the label. The zoomed-out square uses the same value.
+- **IconText colour.** IconText reads `--icon-text-color` (default `--output-color-fg`), and `.icon-text--on-accent` sets it to `--output-color-on-accent`.
+- **Chest font** is `2.75cqw` of the shirt (print box = 8em), so it scales with the zoom. This replaces the mobile `clamp(28px, 10vw, 72px)`. The result is the same between 280px and 720px wide; touch screens wider than 720px (tablets) now get proportionally bigger text.
+- **Desktop shirt position** is now centred on the chest line like mobile (it was pinned to the stage top).
 
-1. **Mobile label placement, when zoomed in** (there is no white area below the shirt):
-   - a. A white strip above the footer: one dark-grey colour, and the shirt area gets slightly shorter.
-   - b. Swap the colour per state: light on the shirt, dark grey on white.
-   - c. Put it in the footer row.
-2. **Desktop zoomed in:**
-   - a. Chest box is `min(800px, today's height-based size)`.
-   - b. Chest box is always 800px.
-3. **Zoomed out, what fills the chest-box width:**
-   - a. The visible shirt, sleeve to sleeve (matches the mockups).
-   - b. The whole 900×900 image square.
-4. **Transition:**
-   - a. Animated scale around the chest text (none under reduced motion).
-   - b. Instant swap.
-5. **Colour token:** the dark grey needs an existing Output token (likely `--output-color-faint`). Confirm before use; don't invent one.
+## Follow-ups
+
+- The 900×900 `tshirt.png` is shown up to about 3600px wide on desktop when zoomed in, so it looks soft. It needs a larger asset.
+- 800px has no token (the Input number scale stops at 160). It's kept as canvas geometry next to `364vw` and `0.22`.
+
+## Token notes
+
+- `--output-number-static-24` is Output → Input directly, with no Modify step. It's a static value so this is probably intended, but it's the same pattern as the `comp-section-lg-v-pad` issue. Flag it; don't edit `talkingshirt-tokens`.
 
 ## Standing rules
 

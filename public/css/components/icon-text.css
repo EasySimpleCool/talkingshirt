@@ -1,12 +1,17 @@
+/* Label and icon share one colour; modifiers swap it for other grounds. */
 .icon-text__label {
-  color: var(--output-color-fg);
+  color: var(--icon-text-color, var(--output-color-fg));
+}
+
+.icon-text--on-accent {
+  --icon-text-color: var(--output-color-on-accent);
 }
 
 .icon-text__icon {
   width: var(--comp-nav-icon-size);
   height: var(--comp-nav-icon-size);
   flex-shrink: 0;
-  background-color: var(--output-color-fg);
+  background-color: var(--icon-text-color, var(--output-color-fg));
   -webkit-mask: var(--icon-text-mask) center / contain no-repeat;
   mask: var(--icon-text-mask) center / contain no-repeat;
 }
@@ -17,4 +22,12 @@
 
 .icon-text__icon--close {
   --icon-text-mask: url("/assets/images/close.svg");
+}
+
+.icon-text__icon--zoom-in {
+  --icon-text-mask: url("/assets/images/zoom-in.svg");
+}
+
+.icon-text__icon--zoom-out {
+  --icon-text-mask: url("/assets/images/zoom-out.svg");
 }

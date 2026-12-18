@@ -40,7 +40,17 @@
         if (!input || !stage) return;
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         // Mouse/trackpad devices get a field that's already focused, so no need to ask for a click.
-        const prompt = matchMedia("(hover: hover) and (pointer: fine)").matches ? "Type" : "Click & type";
+        const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
+        const prompt = desktop ? "Type" : "Click & type";
+        // Zoom toggles the stage class. Focusing the field (tapping or
+        // clicking the shirt text) zooms back in so typing is never tiny;
+        // desktop also refocuses on zoom-in, touch doesn't (keyboard).
+        const zoom = document.querySelector(".zoom-toggle");
+        zoom?.addEventListener("click", () => {
+          const out = stage.classList.toggle("is-zoomed-out");
+          if (!out && desktop) input.focus({ preventScroll: true });
+        });
+        input.addEventListener("focus", () => stage.classList.remove("is-zoomed-out"));
         input.addEventListener("input", () => { input.placeholder = " "; }, { once: true });
         // Enter / mobile "Done" only closes the keyboard; ordering is the Order button's job.
         input.addEventListener("keydown", (e) => {
@@ -187,6 +197,18 @@
             </label>
           </div>
         </div>
+        <!-- One button, two IconText states: "Zoom out" in white on the
+             shirt while zoomed in, "Zoom in" in fg on white once out. -->
+        <button class="zoom-toggle" type="button">
+          <span class="zoom-toggle__state zoom-toggle__state--zoomed-in icon-text icon-text--on-accent" data-row data-gap="2xs">
+            <span class="icon-text__label type-small">Zoom out</span>
+            <span class="icon-text__icon icon-text__icon--zoom-out" aria-hidden="true"></span>
+          </span>
+          <span class="zoom-toggle__state zoom-toggle__state--zoomed-out icon-text" data-row data-gap="2xs">
+            <span class="icon-text__label type-small">Zoom in</span>
+            <span class="icon-text__icon icon-text__icon--zoom-in" aria-hidden="true"></span>
+          </span>
+        </button>
       </div>
 
       <div class="footer-slider footer-slider--static">
