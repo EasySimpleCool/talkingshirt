@@ -22,6 +22,7 @@ body {
 :root {
   --motion-slide-dur: 1000ms;
   --motion-fade-dur: 250ms;
+  --motion-dissolve-dur: 500ms;
   --motion-drawer-dur: 300ms;
   --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* TODO: placeholder — ship comp/border/width from CDN. */

@@ -33,15 +33,32 @@
       // Pin the page to the visible area: the keyboard covers the page in
       // every browser (resizes-visual), and body follows --vv-* in CSS.
       const vv = window.visualViewport;
+      const kb = navigator.virtualKeyboard;
       if (vv) {
-        const pin = () => {
-          // shortcut: skipped while pinch-zoomed so body doesn't shrink to the zoomed area; revisit if zoomed typing breaks.
-          if (Math.abs(vv.scale - 1) > 0.01) return;
-          document.documentElement.style.setProperty("--vv-height", `${vv.height}px`);
-          document.documentElement.style.setProperty("--vv-top", `${vv.offsetTop}px`);
+        const root = document.documentElement;
+        // shortcut: skipped while pinch-zoomed so body doesn't shrink to the zoomed area; revisit if zoomed typing breaks.
+        const zoomed = () => Math.abs(vv.scale - 1) > 0.01;
+        const set = (height, top) => {
+          root.style.setProperty("--vv-height", `${height}px`);
+          root.style.setProperty("--vv-top", `${top}px`);
         };
+        const pin = () => {
+          if (!zoomed()) set(vv.height - (kb ? kb.boundingRect.height : 0), vv.offsetTop);
+        };
+        // Chrome/Edge: the keyboard overlays the page without moving it and
+        // reports its height as it starts sliding, so the CSS height
+        // transition runs alongside it instead of after a scroll jump.
+        if (kb) {
+          kb.overlaysContent = true;
+          kb.addEventListener("geometrychange", pin);
+        }
         vv.addEventListener("resize", pin);
         vv.addEventListener("scroll", pin);
+        // Safari only reports the close once the keyboard has gone, so
+        // start growing back to full height as soon as the field blurs.
+        document.addEventListener("focusout", () => {
+          if (!zoomed()) set(root.clientHeight, 0);
+        });
         pin();
       }
 

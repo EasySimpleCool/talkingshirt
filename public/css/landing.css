@@ -40,10 +40,11 @@ body {
   padding-top: var(--comp-section-md-height);
   padding-bottom: 0;
   box-sizing: border-box;
+  /* No transform transition: the browser's own viewport shift is instant,
+     so following it late is what made the header jump. */
   transition:
     padding-bottom var(--motion-drawer-dur) var(--motion-ease),
-    height var(--motion-drawer-dur) var(--motion-ease),
-    transform var(--motion-drawer-dur) var(--motion-ease);
+    height var(--motion-drawer-dur) var(--motion-ease);
 }
 
 body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
@@ -215,10 +216,32 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   pointer-events: auto;
 }
 
-/* "Click and type" placeholder — grey, same size/weight as typed text. */
+/* "Click and type" placeholder — grey, same size/weight as typed text.
+   Dissolves in when the intro ends; on touch it also dissolves out on
+   focus, and the caret centres on the shirt instead of trailing the
+   (now invisible) prompt. */
 .chest-text::placeholder {
   color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
   -webkit-text-fill-color: color-mix(in srgb, var(--output-color-bg) 45%, transparent);
+  transition:
+    color var(--motion-dissolve-dur) var(--motion-ease),
+    -webkit-text-fill-color var(--motion-dissolve-dur) var(--motion-ease);
+}
+
+.stage:not(.intro-done) .chest-text::placeholder {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .chest-text:focus::placeholder {
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .chest-text:focus:placeholder-shown {
+    text-align: center;
+  }
 }
 
 /* Desktop (mouse/trackpad, same test as the placeholder copy): the print
@@ -244,6 +267,7 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
 @media (prefers-reduced-motion: reduce) {
   .tshirt-image,
   .chest-text,
+  .chest-text::placeholder,
   .tshirt-container {
     transition: none;
   }
@@ -267,8 +291,8 @@ body:has(.stage.intro-done .chest-text:not(:placeholder-shown)) {
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity var(--motion-fade-dur) var(--motion-ease),
-    visibility 0s linear var(--motion-fade-dur);
+    opacity var(--motion-dissolve-dur) var(--motion-ease),
+    visibility 0s linear var(--motion-dissolve-dur);
 }
 
 .stage.intro-done:has(.chest-text:not(:placeholder-shown)):not(:has(.chest-text:focus)) .zoom-toggle {
