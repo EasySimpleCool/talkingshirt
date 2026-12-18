@@ -13,6 +13,7 @@ body {
   --output-color-bg: var(--output-color-default-bg);
   --output-color-fg: var(--output-color-default-fg);
   --output-color-fg-alt: var(--output-color-default-fg-alt);
+  --output-color-bg-alt: var(--output-color-default-bg-alt);
   --output-color-faint: var(--output-color-default-faint);
   --output-color-accent: var(--output-color-default-accent);
   --output-color-on-accent: var(--output-color-default-on-accent);

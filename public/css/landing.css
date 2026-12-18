@@ -27,8 +27,8 @@ html {
 }
 
 /* Body reserves space for the fixed header always, and for the fixed
-   footer only once the intro has finished AND the input is valid
-   (required + 3 characters, see the pattern on the input). padding-bottom transitions on the same drawer timing as
+   footer only in preview (.is-zoomed-out: the field lost focus holding
+   3+ characters, see the pattern on the input). padding-bottom transitions on the same drawer timing as
    the footer slide so the stage-shrink and footer-slide stay in sync.
    Body is pinned to the visual viewport (--vv-* set by JS) so the mobile
    keyboard can't scroll the page away; the transform also makes body
@@ -53,7 +53,7 @@ body {
     height var(--output-motion-duration-base) var(--motion-ease-out);
 }
 
-body:has(.stage.intro-done .chest-text:valid) {
+body:has(.stage.is-zoomed-out) {
   padding-bottom: var(--comp-section-md-height);
 }
 
@@ -62,11 +62,11 @@ body:has(.stage.intro-done .chest-text:valid) {
      fills ~80% of the viewport. 80vw / 22% ≈ 364vw. */
   --tshirt-size: 364vw;
 
-  /* Zoomed out, the whole 900×900 square fills the width, kept clear of
-     the zoom label (24px label + 24px inset, both above and below since
-     the square is centred). Resolved on .tshirt-container, so cqh is the
-     stage's height. */
-  --zoom-out-size: min(100vw, 100cqh - 4 * var(--output-number-static-24));
+  /* Zoomed out (preview), the whole 900×900 square fills the width less the
+     section gutters, kept clear of the pencil (24px icon + 24px inset, both
+     above and below since the square is centred). Resolved on
+     .tshirt-container, so cqh is the stage's height. */
+  --zoom-out-size: min(100vw - 2 * var(--comp-section-md-h-pad), 100cqh - 4 * var(--output-number-static-24));
 
   /* Chest coordinates inside the 900×900 shirt asset. */
   --chest-top: 27%;
@@ -173,6 +173,13 @@ body:has(.stage.intro-done .chest-text:valid) {
   width: var(--chest-width);
   text-align: center;
   cursor: text;
+}
+
+/* Finger-sized target around the word: in preview it is only ~12px tall. */
+.chest-text-container::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--output-number-static-24));
 }
 
 .chest-text {
@@ -283,22 +290,18 @@ body:has(.stage.intro-done .chest-text:valid) {
   }
 }
 
-/* ------------------------------ Zoom toggle ------------------------------
-   IconText button pinned 24px above the stage bottom; part of the canvas
-   exception, so it sits absolutely in the stage. Shown once the intro is
-   done and the text is valid (3+ characters), arriving together with the
-   footer. On touch it also waits for the keyboard to close (field
-   blurred); desktop keeps the field focused, so it shows anyway. */
-.zoom-toggle {
+/* ----------------------------- Edit controls -----------------------------
+   Part of the canvas exception, so they sit absolutely in the stage, 24px
+   in from its edges. Editing (field focused, something typed): the
+   character count at the top and the clear button at the bottom, in
+   --output-color-bg-alt on the shirt. Preview: the pencil in the clear
+   button's slot. visibility keeps hidden ones out of the Tab order. */
+.char-count,
+.clear-text,
+.edit-toggle {
   position: absolute;
-  bottom: var(--output-number-static-24);
   left: 50%;
   transform: translateX(-50%);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   opacity: 0;
   visibility: hidden;
   transition:
@@ -306,23 +309,41 @@ body:has(.stage.intro-done .chest-text:valid) {
     visibility 0s linear var(--output-motion-duration-fast);
 }
 
-.stage.intro-done:has(.chest-text:valid):not(:has(.chest-text:focus)) .zoom-toggle {
+.char-count {
+  top: var(--output-number-static-24);
+  color: var(--output-color-bg-alt);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.clear-text,
+.edit-toggle {
+  bottom: var(--output-number-static-24);
+  display: flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Finger-sized target around the 24px icon. */
+.clear-text::before,
+.edit-toggle::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--output-number-static-24));
+}
+
+.clear-text {
+  --icon-text-color: var(--output-color-bg-alt);
+}
+
+.stage.intro-done:has(.chest-text:focus:not(:placeholder-shown)) :is(.char-count, .clear-text),
+.stage.is-zoomed-out .edit-toggle {
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .stage.intro-done:has(.chest-text:valid) .zoom-toggle {
-    opacity: 1;
-    visibility: visible;
-    transition-delay: 0s;
-  }
-}
-
-.stage.is-zoomed-out .zoom-toggle__state--zoomed-in,
-.stage:not(.is-zoomed-out) .zoom-toggle__state--zoomed-out {
-  display: none;
 }
 
 /* ------------------------------ Footer strip ----------------------------- */
@@ -353,8 +374,8 @@ body:has(.stage.intro-done .chest-text:valid) {
     visibility 0s linear var(--output-motion-duration-fast);
 }
 
-/* Footer parked below the viewport until the intro has finished AND
-   the chest input is valid (3+ characters). visibility keeps its controls out
+/* Footer parked below the viewport until preview (the field lost focus
+   holding 3+ characters). visibility keeps its controls out
    of the Tab order while parked; hiding waits for the fade. */
 .order-form .footer-slider {
   opacity: 0;
@@ -363,7 +384,7 @@ body:has(.stage.intro-done .chest-text:valid) {
   pointer-events: none;
 }
 
-.order-form:has(.stage.intro-done .chest-text:valid) .footer-slider {
+.order-form:has(.stage.is-zoomed-out) .footer-slider {
   opacity: 1;
   transform: translateY(0);
   visibility: visible;

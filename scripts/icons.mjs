@@ -14,7 +14,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ICON_DIR = join(ROOT, "public/assets/images");
 
 // Names match the Figma components; each becomes <symbol id="icon-NAME">.
-export const ICONS = ["ball", "close", "zoom-in", "zoom-out"];
+export const ICONS = ["ball", "close", "pencil"];
 
 const TARGETS = ["public/index.html", "public/success.html", ".storybook/preview-body.html"];
 const VIEWBOX = "0 0 24 24";

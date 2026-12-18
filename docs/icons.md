@@ -40,7 +40,7 @@ How icons are built, drawn and changed. The icon set is the Figma **Library** fi
 
 ## Add or change an icon
 
-1. Draw it as a 24×24 component on the **↳ Icon** page, named like the file (`zoom-in`).
+1. Draw it as a 24×24 component on the **↳ Icon** page, named like the file (`pencil`).
 2. Export it (rules above) to `public/assets/images/<name>.svg`.
 3. New icon only: add the name to `ICONS` in `scripts/icons.mjs`.
 4. Run `npm run icons`.

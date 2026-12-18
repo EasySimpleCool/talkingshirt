@@ -14,7 +14,7 @@ export default {
   },
   argTypes: {
     label: { control: "text" },
-    icon: { control: "select", options: ["ball", "close", "zoom-in", "zoom-out"] },
+    icon: { control: "select", options: ["ball", "close", "pencil"] },
   },
 };
 
