@@ -1,0 +1,44 @@
+/* The 3D shirt on the ordering page, over landing.css (shared, unchanged). The flat PNG becomes a
+   WebGL canvas in the same wrapper box, and once the intro ends the chest <input> goes invisible — it
+   stays the keyboard/caret source of truth while the word is drawn on the shirt. See docs/3d-shirt.md. */
+
+/* The canvas takes the PNG's place in the wrapper and fades/rises exactly as .tshirt-image did. */
+.tshirt-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transform: translateY(10%);
+  transition:
+    transform var(--output-motion-duration-slow) var(--motion-ease-out),
+    opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear);
+}
+
+.stage.intro-deleting .tshirt-canvas,
+.stage.intro-done .tshirt-canvas {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* The PNG is only the fallback: hidden while WebGL runs, shown (with the live page's behaviour) when
+   JS adds .no-webgl because the context couldn't be made. */
+.stage:not(.no-webgl) .tshirt-image {
+  display: none;
+}
+
+.stage.no-webgl .tshirt-canvas {
+  display: none;
+}
+
+/* The drawn word takes over at intro-done, so the real input's own text, caret and placeholder go
+   invisible. Skipped under .no-webgl, where the PNG + visible input are the fallback. */
+.stage.intro-done:not(.no-webgl) .chest-text {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+}
+
+.stage.intro-done:not(.no-webgl) .chest-text::placeholder {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}

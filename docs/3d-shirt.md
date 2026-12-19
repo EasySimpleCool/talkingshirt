@@ -15,6 +15,7 @@ The GLB that CLO exports is the shipped asset. Nothing converts, simplifies, rep
 - `scripts/model/`: `shirt-pieces.mjs` (reads a CLO GLB in Node for the test and the benchmark) and `bench-cloth.mjs` (times the solver on an export). They use the `@gltf-transform/core` dev dependency.
 - `public/3d.html`: the sandbox for looking at the shirt. A three.js scene, the shirt, and the text as a decal on the chest. The field's text is drawn into a canvas texture, so typing redraws the canvas and nothing else.
 - `public/cloth.html`: the shirt that moves (below).
+- `public/order.html` + `public/css/order.css` + `public/js/order-shirt.js`: the ordering page with the 3D shirt (below). `public/js/order-text.js` holds the one pure helper (caret position), tested in `scripts/order-shirt.test.js`.
 - `public/js/vendor/three/`: a pinned copy of three.js 0.187.0 (from npm; that release ships no minified build) plus the addons the sandbox uses: GLTFLoader (with BufferGeometryUtils and SkeletonUtils), OrbitControls, DecalGeometry and RoomEnvironment. Never edit these. To move to a new release: `npm pack three@<version>`, extract it, and copy the same files over, keeping the layout (`three.module.js` and `three.core.js` next to each other, addons under `addons/`). The import map in `3d.html` points at them.
 
 ## How the pages use the export
@@ -27,6 +28,16 @@ The GLB that CLO exports is the shipped asset. Nothing converts, simplifies, rep
   4. each frame, steps the cloth and copies the positions back to the render mesh (`syncRender`), then recomputes the render mesh's normals.
 
 Because the render mesh keeps each piece's own vertices, each piece is shaded on its own: the collar rib, the bands and the seams show as soft lines, like a real garment, without any extra data. Smoothing across the seams would need the normals computed on the joined mesh and copied across; it isn't done.
+
+## The ordering page (`order.html`)
+
+`/order.html` is the live ordering page (`index.html`) with the flat `tshirt.png` replaced by the 3D shirt — a sandbox until it is proven on real phones, then it becomes `index.html`. It is a clone of `index.html`: the same intro typewriter, edit/preview zoom, count/clear/pencil, About panel, size and order form, and keyboard pinning, all unchanged. Three things differ:
+
+- **The shirt.** A WebGL `<canvas>` takes the PNG's place inside `.tshirt-container`, so the existing CSS zoom (the container animating its `width`/`top`) resizes it exactly as it resized the PNG. `public/js/order-shirt.js` (`createShirtView`) loads `shirt.glb`, dresses it from the tokens, frames it so the chest print lands where the PNG's chest guide did (`--chest-top` 0.27, 22% width), and renders on demand (a still shirt costs nothing between keystrokes; a `ResizeObserver` on the wrapper re-renders through the zoom). No rotation and no cloth this round.
+- **The word on the shirt.** The real `<input class="chest-text">` stays the keyboard/caret/selection source of truth but goes invisible once the intro ends (order.css), and the word + a blinking caret are drawn on the chest decal's canvas. The input sits at the chest with the same font, so the native selection handles and loupe land where the drawn word is. **That alignment is the unproven mobile risk — test it on the phones.**
+- **The handoff.** During the intro the DOM input is still the visible text (identical to the live page); at `intro-done` it goes transparent and the shirt takes over (`live` flag + `syncShirt()` in the page's module).
+
+Fallback: if WebGL can't start, the page adds `.no-webgl`, which shows the PNG and keeps the input visible — the live page's behaviour. (When promoting to `index.html`, also keep the PNG as the instant first paint and lazy-load three.js; order.html loads it directly.)
 
 ## The shirt's colour (tokens)
 
@@ -114,9 +125,8 @@ This CLO version has no Weld/Unweld option, so there is nothing to choose.
 
 ## Not done yet
 
-- The edit/preview zoom, the invisible native input with the text and caret drawn on the model, and tap-to-place caret (raycast the simulated positions, not the rest pose).
-- Cloth: sleep when settled, reduced motion, and tilt-driven swing (iOS needs a permission prompt from a tap).
-- Text on the UVs instead of a decal. CLO's UVs are in the file (Unified UV is on), but the current fabric has no texture.
-- Porting into `index.html`: PNG fallback, losing the WebGL context on iOS, render only when something changes, reduced motion.
-- Bytes: the vendored three.js is about 420 KB gzipped (`three.module.js` plus `three.core.js`) before addons and the model. Minify or tree-shake before it goes anywhere near the real page.
+- Prove `order.html` on the phones (the loupe/selection-handle alignment on the hidden input, the keyboard, the feel), then promote it to `index.html`. Fine-tune the chest framing against the live PNG page while there.
+- Promotion wiring: keep the PNG as the instant first paint and lazy-load three.js (order.html loads it directly today), losing the WebGL context on iOS. The vendored three.js is about 420 KB gzipped (`three.module.js` plus `three.core.js`) before addons and the model; minify or tree-shake before the real page.
+- Tap-to-place caret on the shirt (raycast the chest to a character), rotation / cloth motion on the ordering page, text on the UVs instead of a decal (CLO's UVs are in the file; the fabric has no texture yet).
+- Cloth sandbox: sleep when settled, reduced motion, tilt-driven swing (iOS needs a permission prompt from a tap).
 - Real phones: only checked in headless Chromium, WebKit and Firefox, where frame rates mean nothing (software rendering).
