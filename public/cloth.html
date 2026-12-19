@@ -116,19 +116,12 @@
       import { createCloth } from "/js/cloth.js";
       import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
       import { joinSeams, seamProblems, syncRender } from "/js/clo-shirt.js";
+      import { token, dressShirt } from "/js/tshirt-look.js";
 
       const canvas = document.querySelector("canvas");
       const input = document.querySelector("input[type=text]");
       const breeze = document.getElementById("breeze");
       const info = document.getElementById("info");
-
-      // Colours come from the output tokens. They are var() chains, so let the
-      // browser resolve one on a probe element rather than parsing the CSS.
-      const probe = document.body.appendChild(document.createElement("i"));
-      const token = (name) => {
-        probe.style.color = `var(${name})`;
-        return getComputedStyle(probe).color;
-      };
 
       let renderer;
       try {
@@ -151,8 +144,8 @@
 
       const camera = new THREE.PerspectiveCamera(25, 1, 0.05, 20);
 
-      // The shirt exactly as CLO exported it (docs/3d-shirt.md): one mesh per pattern piece, the material
-      // from the file, and where CLO put it (metres, front facing +Z, hung on the avatar). Merge the pieces
+      // The shirt exactly as CLO exported it (docs/3d-shirt.md): one mesh per pattern piece, and where CLO
+      // put it (metres, front facing +Z, hung on the avatar). Merge the pieces
       // into one render mesh and join the doubled seams into the mesh the solver simulates. Everything
       // below works from the shirt's own bounds, so it doesn't matter how high CLO hung it.
       const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt.glb");
@@ -172,6 +165,9 @@
       const n = rest.length / 3;
       const renderRest = Float32Array.from(pos.array); // the render mesh at rest, for the print
       const shirt = new THREE.Mesh(geo, pieces[0].material);
+      // The file gives the shape, roughness and specular. The colour and a soft sheen (so a black shirt shows
+      // its folds instead of going flat) come from the "tshirt" tokens.
+      try { dressShirt(shirt.material); } catch (e) { info.textContent = e.message; throw e; }
       shirt.frustumCulled = false; // its bounds change every frame
       scene.add(shirt);
 

@@ -36,7 +36,7 @@ The landing page has one inline script, in `public/index.html`: the typewriter i
 
 ## Tokens
 
-Design tokens are a copy of the external `talkingshirt-tokens` repo, pinned to commit `d2af72a`, in `public/css/tokens.css`. Every page loads it before `main.css`, so a CDN outage can't unstyle the shop. Don't edit the file by hand; to move to a new token commit, rebuild it:
+Design tokens are a copy of the external `talkingshirt-tokens` repo, pinned to commit `4d18852`, in `public/css/tokens.css`. Every page loads it before `main.css`, so a CDN outage can't unstyle the shop. Don't edit the file by hand; to move to a new token commit, rebuild it:
 
 ```bash
 SHA=<commit>

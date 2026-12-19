@@ -19,7 +19,7 @@ Written 2026-12-19. Things that can wait. Parked features (order limits, design 
 
 ## 3D shirt
 
-- [ ] In CLO, set the fabric colour to a near-black (`#1c1c1c` to `#2e2e2e`) and try a higher roughness, then re-export (File, Export, glTF 2.0 (GLB)). The pages use the file's own material, and pure black renders as a flat silhouette. See "Exporting from CLO" in `3d-shirt.md`.
+- [ ] Optional: try a higher roughness on the fabric in CLO and re-export, for a more cotton look. The colour in CLO doesn't matter any more.
 - [ ] Retune the Calm, Soft and Lively presets for the bigger shirt, by feel on your phones.
 - [ ] Let the shirt sleep when it has settled, so rendering can go back to on-demand.
 - [ ] Add reduced-motion handling.

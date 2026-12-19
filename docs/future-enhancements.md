@@ -62,7 +62,7 @@ Once they're deleted from `main` they exist only on that branch. The branch is l
 - **Tokens:** `.storybook/preview-head.html` on the branch still loads the tokens from the CDN. Point it at `/css/tokens.css`, which is what the site uses now.
 - **Gallery copies have drifted:** `stories/templates/*.html` are hand copies of the production markup. They predate the edit/preview flow, the icon sprite (`ball`, `close`, `pencil`) and the checkout changes, so re-sync them with `public/index.html` first.
 - **Design audit** needs Python and `design-audit/requirements.txt`, plus a `design-audit/.env` (copy `design-audit/.env.example`: `FIGMA_TOKEN` and the file keys). It compares `public/assets/images/*.svg` with the Figma Icon page, so run it once and reconcile before trusting the report.
-- **Code Connect** publishing needs `FIGMA_ACCESS_TOKEN` for the work organisation. Its snippets pin their own token commit (`6989e79`), separate from the site's `d2af72a`.
+- **Code Connect** publishing needs `FIGMA_ACCESS_TOKEN` for the work organisation. Its snippets pin their own token commit (`6989e79`), separate from the site's `4d18852`.
 
 ### Worth bringing back when
 

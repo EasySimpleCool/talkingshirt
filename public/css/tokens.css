@@ -1,10 +1,11 @@
-/* Copy of talkingshirt-tokens@d2af72a (dist/input, modify, output, comps, in the order its index.css imports them). To update: README, Tokens. Don't edit here. */
+/* Copy of talkingshirt-tokens@4d18852 (dist/input, modify, output, comps, in the order its index.css imports them). To update: README, Tokens. Don't edit here. */
 
 /**
  * Do not edit directly, this file was auto-generated.
  */
 
 :root {
+  --input-color-black-0: #000000;
   --input-color-black: #424242;
   --input-color-white: #ffffff;
   --input-color-grey: #808080;
@@ -72,6 +73,7 @@
 @media (prefers-color-scheme: light) {
   :root {
     --modify-displaymode-color-fg: var(--input-color-black);
+    --modify-displaymode-color-black: var(--input-color-black-0);
     --modify-displaymode-color-bg: var(--input-color-white);
     --modify-displaymode-color-success: var(--input-color-green);
     --modify-displaymode-color-error: var(--input-color-red);
@@ -79,6 +81,7 @@
 }
 :root[data-displaymode="light"] {
   --modify-displaymode-color-fg: var(--input-color-black);
+  --modify-displaymode-color-black: var(--input-color-black-0);
   --modify-displaymode-color-bg: var(--input-color-white);
   --modify-displaymode-color-success: var(--input-color-green);
   --modify-displaymode-color-error: var(--input-color-red);
@@ -94,6 +97,8 @@
   --output-color-default-faint: rgb(from var(--modify-displaymode-color-fg) r g b / 0.1);
   --output-color-default-accent: var(--modify-displaymode-color-fg);
   --output-color-default-on-accent: var(--modify-displaymode-color-bg);
+  --output-color-tshirt-body: var(--modify-displaymode-color-black);
+  --output-color-tshirt-sheen: var(--modify-displaymode-color-bg);
   --output-color-system-success-accent: var(--modify-displaymode-color-success);
   --output-color-system-error-accent: var(--modify-displaymode-color-error);
   --output-text-medium-font-family: var(--input-font-family-inter);
@@ -142,3 +147,4 @@
   --comp-stack-lg: var(--input-number-40);
   --comp-post-gap: var(--comp-stack-sm);
 }
+

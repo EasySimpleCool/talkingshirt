@@ -4,12 +4,13 @@ The end goal is a 3D shirt that people type directly on. This is the proof of co
 
 ## The principle
 
-The GLB that CLO exports is the shipped asset. Nothing converts, simplifies, repairs or recolours it. If an export is wrong, fix it in CLO and export again. The pages use the file as it is, including its material: the shirt's colour, roughness and specular come from CLO. Nothing moves it: the shirt is used where CLO put it (hung on the avatar, about 0.8 m up), and the pages work from its bounds. The only thing they do is, for the simulation, join the seams (see "How the pages use the export").
+The GLB that CLO exports is the shipped asset. Nothing converts, simplifies, repairs or recolours it. If an export is wrong, fix it in CLO and export again. The pages use the file for the shape and for the material's roughness and specular. The shirt's colour and sheen come from the design tokens (see "The shirt's colour"), so colour is changed in the tokens, not in CLO. Nothing moves it: the shirt is used where CLO put it (hung on the avatar, about 0.8 m up), and the pages work from its bounds. The only thing they do is, for the simulation, join the seams (see "How the pages use the export").
 
 ## Files
 
-- `public/assets/models/shirt.glb`: the shirt, exactly as exported from CLO (171 KB). 9 meshes, one per pattern piece (front, back, two sleeves, collar rib, two hem bands, two sleeve bands), 3,045 vertices and 5,555 triangles, 0.823 m wide and 0.775 m tall, front facing +Z, in metres, centred on the avatar and hung about 0.78 m up, as CLO exports it. Each seam is stored twice, once per piece. One material (plain colour, no textures).
+- `public/assets/models/shirt.glb`: the shirt, exactly as exported from CLO (171 KB). 9 meshes, one per pattern piece (front, back, two sleeves, collar rib, two hem bands, two sleeve bands), 3,045 vertices and 5,555 triangles, 0.823 m wide and 0.775 m tall, front facing +Z, in metres, centred on the avatar and hung about 0.78 m up, as CLO exports it. Each seam is stored twice, once per piece. One material, no textures (its colour is ignored: the page sets the colour from a token).
 - `public/js/clo-shirt.js`: the load-time part: `joinSeams` (the solver's mesh and the render-to-solver map), `syncRender` (copies the simulated positions into the render mesh), and `seamProblems` (what is wrong with an export, in words). Plain JS with no dependencies, like `cloth.js`. Tested in `scripts/clo-shirt.test.js`.
+- `public/js/tshirt-look.js`: sets the shirt's colour and sheen from the `tshirt` tokens (`dressShirt`), and reads a token's colour (`token`). Browser only.
 - `scripts/clo-shirt.test.js`: includes the export contract, run on the shipped `shirt.glb` by `npm test`.
 - `scripts/model/`: `shirt-pieces.mjs` (reads a CLO GLB in Node for the test and the benchmark) and `bench-cloth.mjs` (times the solver on an export). They use the `@gltf-transform/core` dev dependency.
 - `public/3d.html`: the sandbox for looking at the shirt. A three.js scene, the shirt, and the text as a decal on the chest. The field's text is drawn into a canvas texture, so typing redraws the canvas and nothing else.
@@ -18,7 +19,7 @@ The GLB that CLO exports is the shipped asset. Nothing converts, simplifies, rep
 
 ## How the pages use the export
 
-- **`3d.html`** (static) loads `shirt.glb` and draws it with the material from the file, framing it from its bounds. The decal is projected onto the piece the ray hits (the front panel).
+- **`3d.html`** (static) loads `shirt.glb`, dresses its material from the tokens, and frames it from its bounds. The decal is projected onto the piece the ray hits (the front panel).
 - **`cloth.html`** (moving) loads the same file and:
   1. merges the 9 meshes into one render mesh (`mergeGeometries`), keeping CLO's normals and UVs;
   2. joins the doubled seams into a solver mesh (`joinSeams`): vertices at the same position, to 0.1 mm, become one, so every stretch and bend constraint crosses the seams. CLO puts both sides of a seam at exactly the same coordinates when the sewn pieces share a particle distance (checked: all 405 seam vertices of the current export coincide);
@@ -26,6 +27,18 @@ The GLB that CLO exports is the shipped asset. Nothing converts, simplifies, rep
   4. each frame, steps the cloth and copies the positions back to the render mesh (`syncRender`), then recomputes the render mesh's normals.
 
 Because the render mesh keeps each piece's own vertices, each piece is shaded on its own: the collar rib, the bands and the seams show as soft lines, like a real garment, without any extra data. Smoothing across the seams would need the normals computed on the joined mesh and copied across; it isn't done.
+
+## The shirt's colour (tokens)
+
+`public/js/tshirt-look.js` sets the material's colour and a soft sheen from the `tshirt` token set, in both pages. The file still supplies the shape and the material's roughness and specular. The tokens, in the output tier and named like the existing sets (`--output-color-default-fg`, `--output-color-system-error-accent`):
+
+| Token | Used for | Resolves to |
+|---|---|---|
+| `--output-color-tshirt-body` | the cloth | `--modify-displaymode-color-black`, then `--input-color-black-0`: pure black, `#000000` |
+| `--output-color-tshirt-sheen` | light catching the cloth's fuzz | `--modify-displaymode-color-bg`: white in light mode |
+
+They are in `talkingshirt-tokens` and pinned in `public/css/tokens.css` (commit `4d18852`). There is no fallback: if a token is missing, the page says which one and stops. Never edit `tokens.css` by hand; add tokens in the tokens repo and re-pin it (README, Tokens).
+Black needs the sheen. On its own, a pure black material renders as a flat silhouette: with no colour for the light to scatter, only the sheen shows the folds, the collar rib and the seams. The strength is `sheen: 0.5, sheenRoughness: 0.5` in `dressShirt`; `sheen: 1, sheenRoughness: 0.35` is more satin. A brighter environment or a rim light turns the shirt grey, so don't. The print's ink is still the `--output-color-bg` token.
 
 ## Cloth (a shirt that moves)
 
@@ -67,7 +80,7 @@ Modelled in CLO3D from our own pattern, drafted to the AS Colour Classic Tee 502
 
 1. Give every pattern piece the same Particle Distance, rib and bands included: **20 mm** (the Classic Tee comes to about 2,800 joined vertices). A finer trim can't be joined to the body, because its seam has more particles than the body's edge.
 2. Sewn edges must be the same length, so both sides of a seam have the same number of particles.
-3. The look is the fabric in CLO, because the page uses the file's material as it is. The shirt is black: set the fabric colour to a near-black such as `#1c1c1c` to `#2e2e2e`, not pure `#000000`. Rendered as exported, pure black is a flat silhouette, and a near-black still reads as black but shows the folds, the rib and the seams. The fabric's roughness and specular come through too (the current 0.5 and 0.15 give a broad glossy streak down the chest; a rougher fabric looks more like cotton).
+3. The fabric colour in CLO doesn't matter: the page sets the colour from a token. The fabric's roughness and specular do come through (the current 0.5 and 0.15; a rougher fabric looks more like cotton).
 4. Simulate until settled, then **Freeze**, and save the `.zprj`.
 
 **File ▶ Export ▶ glTF 2.0 (GLB)** (not the GLTF entry, which writes a `.gltf` plus a separate `.bin`; not "Fabric"):
@@ -97,7 +110,7 @@ This CLO version has no Weld/Unweld option, so there is nothing to choose.
 
 ## Tuning constants
 
-`PRINT_W` (0.20 m, in both pages) and `CHEST_FROM_TOP` (0.24) place the print box where the PNG's does: its 22% box is about a quarter of the shirt's width, and the chest row is about 24% of the shirt's height below the top. The print's ink colour is the `--output-color-bg` token; the shirt's colour is not a token, it is the file's.
+`PRINT_W` (0.20 m, in both pages) and `CHEST_FROM_TOP` (0.24) place the print box where the PNG's does: its 22% box is about a quarter of the shirt's width, and the chest row is about 24% of the shirt's height below the top. The print's ink colour is the `--output-color-bg` token, and the shirt's colour is `--output-color-tshirt-body`.
 
 ## Not done yet
 
