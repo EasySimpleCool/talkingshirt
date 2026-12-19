@@ -1,35 +1,28 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import home from "../edge-functions/home.js";
 
-let env;
-beforeEach(() => {
-  env = {};
-  globalThis.Netlify = { env: { get: (k) => env[k] } };
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2027-03-04T03:00:00Z")); // 14:00 on 4 March in Melbourne
-});
-afterEach(() => vi.useRealTimers());
-
-const origin = `<div class="stage" data-section="md"></div><!--ORDER_STATE_POST--><!--STOCK_LEFT--><button class="button type-medium" type="submit">Order | $23</button>`;
+const origin = `<div class="stage" data-section="md"></div><button class="button type-medium" type="submit">Order | $1</button>`;
 const render = async (query = "") => {
   const context = { next: async () => new Response(origin, { headers: { "content-type": "text/html" } }) };
   return (await home(new Request(`https://shop.test/${query}`), context)).text();
 };
 
 describe("home edge function", () => {
-  it("dates the paused post today, not the day it was written", async () => {
-    env.ORDERS_DISABLED = "true";
-    const html = await render();
-    expect(html).toContain('id="ordersPausedPost"');
-    expect(html).toContain('datetime="2027-03-04">04/03/27');
-    expect(html).toContain("Orders paused");
+  it("puts the charged price on the order button", async () => {
+    expect(await render()).toContain(">Order | $23</button>");
   });
 
-  it("shows the checkout notice and the open button when orders are open", async () => {
-    vi.setSystemTime(new Date("2027-03-04T03:02:00Z")); // past the 60s status cache
-    const html = await render("?checkout_error=held");
-    expect(html).toContain('data-notice="Back soon"');
-    expect(html).toContain("Order | $23");
-    expect(html).not.toContain("ordersPausedPost");
+  it("shows no notice unless a checkout failed", async () => {
+    expect(await render()).not.toContain("data-notice");
+  });
+
+  it("shows the checkout notice after a failed checkout", async () => {
+    expect(await render("?checkout_error=stripe")).toContain('data-notice="Try again"');
+  });
+
+  it("leaves non-HTML responses alone", async () => {
+    const asset = new Response("{}", { headers: { "content-type": "application/json" } });
+    const res = await home(new Request("https://shop.test/"), { next: async () => asset });
+    expect(res).toBe(asset);
   });
 });

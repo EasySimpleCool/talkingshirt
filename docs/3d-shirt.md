@@ -6,7 +6,6 @@ The end goal is a 3D shirt that people type directly on. This is the proof of co
 
 - `public/3d.html`: the sandbox. A three.js scene, the shirt, and the text as a decal on the chest. The field's text is drawn into a canvas texture, so typing redraws the canvas and nothing else. Colours are read from the `--output-color-*` tokens.
 - `public/assets/models/shirt-sim-full.glb`: the shirt `3d.html` loads, unsimplified (401 KB). Two nodes: `shirt` (4,414 vertices, 8,449 triangles) and `trims` (3,171 vertices, 5,578 triangles), the collar rib and the hem and sleeve bands. The whole garment is about 0.79 m wide and tall, with the bottom of the hem band at y = 0, centred, front facing +Z. No UVs, so text has to be a projected decal. The pages override the colour from a token. Made in CLO3D (see "Where the model came from").
-- `public/assets/models/shirt-rough.glb` and `shirt-sim-proxy.glb`: the earlier shirt cut from the Grab3D model (34,016 and 4,803 triangles, about 0.61 m wide). No page loads them now. They are kept to compare against.
 - `scripts/model/`: the pipeline that turns a CLO export into these files (see "Regenerating from CLO"). Node only, using the `@gltf-transform/core` and `meshoptimizer` dev dependencies.
 - `public/js/vendor/three/`: a pinned copy of three.js 0.187.0 (from npm; that release ships no minified build) plus the addons the sandbox uses: GLTFLoader (with BufferGeometryUtils and SkeletonUtils), OrbitControls, DecalGeometry and RoomEnvironment. Never edit these. To move to a new release: `npm pack three@<version>`, extract it, and copy the same files over, keeping the layout (`three.module.js` and `three.core.js` next to each other, addons under `addons/`). The import map in `3d.html` points at them.
 
@@ -60,7 +59,7 @@ Modelled in CLO3D from our own pattern, drafted to the AS Colour Classic Tee 502
 
 ### The earlier cut (Grab3D)
 
-Before the CLO shirt, the sandboxes used a shirt cut from Grab3D's [Man in T-Shirt and Jeans](https://grab3d.com/models/characters/man-in-t-shirt/), light GLB. CC0, no attribution needed, but its LICENSE.txt discloses it as AI-assisted (Meshy base mesh, cleaned in Blender). Those files are `shirt-rough.glb` and `shirt-sim-proxy.glb`.
+Before the CLO shirt, the sandboxes used a shirt cut from Grab3D's [Man in T-Shirt and Jeans](https://grab3d.com/models/characters/man-in-t-shirt/), light GLB. CC0, no attribution needed, but its LICENSE.txt discloses it as AI-assisted (Meshy base mesh, cleaned in Blender). Those files (`shirt-rough.glb`, 34,016 triangles, and `shirt-sim-proxy.glb`, 4,803, both about 0.61 m wide) were parked: they are out of `main` and live in its history (see `docs/future-enhancements.md`).
 
 That file is one mesh with one material and one 1K atlas, so the shirt isn't a separate object. The cut classified every triangle by the atlas colour under it (heather grey is shirt, against skin, denim and shoes) and kept the largest connected piece. That was a rough cut and the throwaway script isn't in the repo. The borders were jagged (collar, hem, sleeve ends) and there were small holes, which showed as white specks. That is why the CLO shirt replaced it.
 

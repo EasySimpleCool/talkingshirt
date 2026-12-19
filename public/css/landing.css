@@ -408,11 +408,6 @@ body:has(.stage.is-zoomed-out) {
   display: inline-block;
 }
 
-.stock-left {
-  color: var(--output-color-faint);
-  white-space: nowrap;
-}
-
 /* -------------------------- About panel (checkbox) ----------------------
    Stage and footer transitions split: about panel is a page-wide
    translateX at --output-motion-duration-slow; the footer drawer is a small

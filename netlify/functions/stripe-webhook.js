@@ -48,7 +48,7 @@ async function recordOrder(session) {
 
     // Another order landed between our read and write (409 stale sha, or 422
     // when the file didn't exist at our read). Read again now: waiting for
-    // Stripe's retry leaves this paid order uncounted against the caps.
+    // Stripe's retry leaves this paid order unrecorded for longer.
     if ((putRes.status === 409 || putRes.status === 422) && attempt < 3) continue;
     throw new Error(
       `GitHub PUT failed: ${putRes.status} ${await putRes.text()}`,
