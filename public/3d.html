@@ -124,7 +124,7 @@
 
       const scene = new THREE.Scene();
       scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-      scene.environmentIntensity = 0.5; // the token's dark grey reads as a black tee only under dim light
+      scene.environmentIntensity = 0.5; // dim, so a black tee stays black
       const key = new THREE.DirectionalLight(0xffffff, 1.5);
       key.position.set(-1, 1.5, 2);
       scene.add(key);
@@ -136,8 +136,8 @@
       controls.minDistance = 0.3;
       controls.maxDistance = 6; // above the narrowest phone's fit distance (~3.6 m), or the clamp zooms the shirt past the edges
 
-      // The shirt is ~0.79 m wide and tall; frame all of it with some air.
-      const SHIRT = { w: 0.785, h: 0.793 };
+      // The shirt is ~0.82 m wide and ~0.78 m tall; frame all of it with some air.
+      const SHIRT = { w: 0.823, h: 0.775 };
       // `free` is the share of the canvas height left clear of the panel.
       const fitDistance = (free) => {
         const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -162,23 +162,13 @@
       const PRINT_W = 0.20;
       const CHEST_FROM_TOP = 0.24;
 
-      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-sim-full.glb");
-      const shirt = gltf.scene.getObjectByName("shirt"); // the body; the "trims" node is the collar rib and the bands
-      const fabric = (extra) => new THREE.MeshPhysicalMaterial({
-        color: token("--output-color-fg"),
-        roughness: 0.9,
-        sheen: 0.5,
-        sheenRoughness: 0.5,
-        sheenColor: token("--output-color-bg"),
-        side: THREE.DoubleSide,
-        ...extra,
-      });
-      shirt.material = fabric({ vertexColors: true }); // COLOR_0 is a grey shade multiplier: darker on the seam lines
-      gltf.scene.getObjectByName("trims").material = fabric();
+      // The shirt exactly as CLO exported it (docs/3d-shirt.md): one mesh per pattern piece, the material
+      // from the file, and where CLO put it. The camera and the print work from its bounds below.
+      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt.glb");
       scene.add(gltf.scene);
       scene.updateMatrixWorld(true);
 
-      const box = new THREE.Box3().setFromObject(shirt);
+      const box = new THREE.Box3().setFromObject(gltf.scene);
       controls.target.set(0, (box.min.y + box.max.y) / 2, 0);
       camera.position.set(0, controls.target.y, 1); // in front (+Z is the shirt's front); resize() sets the distance
       resize();
@@ -187,7 +177,7 @@
       // The text is a decal: the chest patch of the shirt, projected straight on from
       // the front, textured with a canvas. Built once; typing only redraws the canvas.
       const chestY = box.max.y - CHEST_FROM_TOP * (box.max.y - box.min.y);
-      const hit = new THREE.Raycaster(new THREE.Vector3(0, chestY, 1), new THREE.Vector3(0, 0, -1)).intersectObject(shirt)[0];
+      const hit = new THREE.Raycaster(new THREE.Vector3(0, chestY, 1), new THREE.Vector3(0, 0, -1)).intersectObject(gltf.scene, true)[0];
       const cv = Object.assign(document.createElement("canvas"), { width: 2048, height: 512 });
       const g = cv.getContext("2d");
       const tex = new THREE.CanvasTexture(cv);
@@ -204,7 +194,7 @@
         tex.needsUpdate = true;
       };
       scene.add(new THREE.Mesh(
-        new DecalGeometry(shirt, hit.point, new THREE.Euler(), new THREE.Vector3(PRINT_W, PRINT_W * cv.height / cv.width, 0.1)),
+        new DecalGeometry(hit.object, hit.point, new THREE.Euler(), new THREE.Vector3(PRINT_W, PRINT_W * cv.height / cv.width, 0.1)),
         new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false }),
       ));
 

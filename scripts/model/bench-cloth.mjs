@@ -1,21 +1,18 @@
 // Load a shirt GLB the way public/cloth.html does, build the same softness map, run the
 // repo's XPBD solver through a flick + settle, report ms/frame, stability and sway.
 // Usage: node bench-cloth.mjs CLOTH_JS MODEL.glb [MODEL2.glb ...]
-import { NodeIO } from '@gltf-transform/core';
 import { pathToFileURL } from 'node:url';
+import { joinSeams } from '../../public/js/clo-shirt.js';
+import { readShirt } from './shirt-pieces.mjs';
 
 const [, , clothJs, ...models] = process.argv;
 const { createCloth } = await import(pathToFileURL(clothJs).href);
-const io = new NodeIO();
 const SOFT_FEEL = { attachSoft: 3e-3, damping: 8, bend: 1e-3, gravity: 2 }; // FEELS.soft.cloth in cloth.html
 
 for (const path of models) {
-  const doc = await io.read(path);
-  // the simulated mesh is the node named "shirt" (the file also holds "trims", which ride on it)
-  const shirtNode = doc.getRoot().listNodes().find((n) => n.getName() === 'shirt') ?? doc.getRoot().listNodes().find((n) => n.getMesh());
-  const prim = shirtNode.getMesh().listPrimitives()[0];
-  const rest = Float32Array.from(prim.getAttribute('POSITION').getArray());
-  const index = Uint32Array.from(prim.getIndices().getArray());
+  // the mesh the page simulates: the export's pieces, as exported, with the doubled seams joined
+  const { position, index: renderIndex } = await readShirt(path);
+  const { rest, index } = joinSeams(position, renderIndex);
   const n = rest.length / 3;
   let top = -Infinity, bottom = Infinity, halfW = 0;
   for (let i = 0; i < n; i++) { top = Math.max(top, rest[i*3+1]); bottom = Math.min(bottom, rest[i*3+1]); halfW = Math.max(halfW, Math.abs(rest[i*3])); }

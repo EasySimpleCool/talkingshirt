@@ -13,10 +13,9 @@
     />
     <link rel="stylesheet" href="/css/tokens.css" />
     <link rel="stylesheet" href="/css/main.css" />
-    <!-- Sandbox for a shirt that moves (docs/3d-shirt.md). The simulated mesh is the light
-         "shirt" node of shirt-sim.glb, and the text decal shares its vertices, so the print rides the
-         cloth. The collar rib and bands ("trims") follow it unsimulated. Not linked from the site;
-         index.html is untouched. -->
+    <!-- Sandbox for a shirt that moves (docs/3d-shirt.md). It simulates the CLO shirt (shirt.glb) as
+         exported, and the text decal shares the render mesh's vertices, so the print rides the cloth.
+         Not linked from the site; index.html is untouched. -->
     <style>
       html,
       body {
@@ -115,7 +114,8 @@
       import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
       import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
       import { createCloth } from "/js/cloth.js";
-      import { createTrims } from "/js/trims.js";
+      import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+      import { joinSeams, seamProblems, syncRender } from "/js/clo-shirt.js";
 
       const canvas = document.querySelector("canvas");
       const input = document.querySelector("input[type=text]");
@@ -144,42 +144,36 @@
 
       const scene = new THREE.Scene();
       scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-      scene.environmentIntensity = 0.5; // the token's dark grey reads as a black tee only under dim light
+      scene.environmentIntensity = 0.5; // dim, so a black tee stays black
       const key = new THREE.DirectionalLight(0xffffff, 1.5);
       key.position.set(-1, 1.5, 2);
       scene.add(key);
 
       const camera = new THREE.PerspectiveCamera(25, 1, 0.05, 20);
 
-      // The shirt, in metres (see docs/3d-shirt.md): ~0.79 wide and tall, hem at y = 0, front facing +Z.
-      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-sim.glb");
-      const shirt = gltf.scene.getObjectByName("shirt");
-      const trims = gltf.scene.getObjectByName("trims");
-      const geo = shirt.geometry;
+      // The shirt exactly as CLO exported it (docs/3d-shirt.md): one mesh per pattern piece, the material
+      // from the file, and where CLO put it (metres, front facing +Z, hung on the avatar). Merge the pieces
+      // into one render mesh and join the doubled seams into the mesh the solver simulates. Everything
+      // below works from the shirt's own bounds, so it doesn't matter how high CLO hung it.
+      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt.glb");
+      gltf.scene.updateMatrixWorld(true);
+      const pieces = [];
+      gltf.scene.traverse((o) => { if (o.isMesh) pieces.push(o); });
+      const geo = mergeGeometries(pieces.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld)));
       const pos = geo.attributes.position;
       pos.setUsage(THREE.DynamicDrawUsage);
-      geo.computeVertexNormals();
-      const rest = Float32Array.from(pos.array);
+      const sim = joinSeams(pos.array, geo.index.array);
+      const problems = seamProblems(sim.index);
+      if (problems.length) {
+        info.textContent = problems.join(" ");
+        throw new Error(problems.join(" "));
+      }
+      const rest = sim.rest; // the solver's rest pose
       const n = rest.length / 3;
+      const renderRest = Float32Array.from(pos.array); // the render mesh at rest, for the print
+      const shirt = new THREE.Mesh(geo, pieces[0].material);
       shirt.frustumCulled = false; // its bounds change every frame
-      const fabric = (extra) => new THREE.MeshPhysicalMaterial({
-        color: token("--output-color-fg"),
-        roughness: 0.9,
-        sheen: 0.5,
-        sheenRoughness: 0.5,
-        sheenColor: token("--output-color-bg"),
-        side: THREE.DoubleSide,
-        ...extra,
-      });
-      shirt.material = fabric({ vertexColors: true }); // COLOR_0 is a grey shade multiplier (1 on cloth, darker on seam lines), not a colour
-      trims.material = fabric(); // the same fabric as the body; a separate material so it can diverge later
-      scene.add(shirt, trims);
-
-      // The collar rib and the hem and sleeve bands are not simulated: each of their vertices is bound to a
-      // triangle of the shirt (see js/trims.js), so they are rebuilt from the cloth every frame.
-      const tGeo = trims.geometry;
-      tGeo.attributes.position.setUsage(THREE.DynamicDrawUsage);
-      trims.frustumCulled = false; // its bounds change every frame
+      scene.add(shirt);
 
       let top = -Infinity, bottom = Infinity, halfW = 0;
       for (let i = 0; i < n; i++) {
@@ -200,15 +194,13 @@
         const t = (top - rest[i * 3 + 1]) / H, side = Math.abs(rest[i * 3]) / halfW;
         return t < 0.06 ? 0 : Math.max(0.04, smooth(0.3, 1, t), smooth(0.55, 1, side));
       });
-      const cloth = createCloth(rest, geo.index.array, soft, {}, pos.array); // simulates in place
-      const { _bind_tri, _bind_bary, _bind_off } = tGeo.attributes; // GLTFLoader lower-cases custom attribute names
-      const follow = createTrims(pos.array, geo.index.array, _bind_tri.array, _bind_bary.array, _bind_off.array, tGeo.attributes.position.array);
+      const cloth = createCloth(rest, sim.index, soft); // simulates the joined mesh; each frame copies it to the render mesh
 
-      // The text: a canvas texture on the chest triangles. The decal geometry reuses the shirt's own
+      // The text: a canvas texture on the chest triangles. The decal geometry reuses the render mesh's
       // position and normal attributes (only its index and UVs are its own), so as the cloth moves
       // the print moves with it, at no extra cost. UVs are a flat projection of the rest pose, and
       // the canvas is transparent at its edges, so the ragged triangle border never shows.
-      const PRINT_W = 0.20; // the same share of the shirt's width as 3d.html's 0.155 on the old 0.61 m cut
+      const PRINT_W = 0.20; // about a quarter of the shirt's width
       const CHEST_FROM_TOP = 0.24;
       const cv = Object.assign(document.createElement("canvas"), { width: 2048, height: 512 });
       const PRINT_H = PRINT_W * cv.height / cv.width;
@@ -217,13 +209,13 @@
       const decalIndex = [];
       for (let t = 0; t < geo.index.count; t += 3) {
         const ids = [0, 1, 2].map((k) => geo.index.array[t + k]);
-        const c = [0, 1, 2].map((a) => (rest[ids[0] * 3 + a] + rest[ids[1] * 3 + a] + rest[ids[2] * 3 + a]) / 3);
+        const c = [0, 1, 2].map((a) => (renderRest[ids[0] * 3 + a] + renderRest[ids[1] * 3 + a] + renderRest[ids[2] * 3 + a]) / 3);
         if (c[2] > 0.05 && Math.abs(c[0]) < PRINT_W / 2 + MARGIN && Math.abs(c[1] - chestY) < PRINT_H / 2 + MARGIN) decalIndex.push(...ids);
       }
-      const uv = new Float32Array(n * 2);
-      for (let i = 0; i < n; i++) {
-        uv[i * 2] = rest[i * 3] / PRINT_W + 0.5;
-        uv[i * 2 + 1] = (rest[i * 3 + 1] - chestY) / PRINT_H + 0.5;
+      const uv = new Float32Array(renderRest.length / 3 * 2);
+      for (let i = 0; i < uv.length / 2; i++) {
+        uv[i * 2] = renderRest[i * 3] / PRINT_W + 0.5;
+        uv[i * 2 + 1] = (renderRest[i * 3 + 1] - chestY) / PRINT_H + 0.5;
       }
       const decalGeo = new THREE.BufferGeometry();
       decalGeo.setAttribute("position", pos);
@@ -352,15 +344,13 @@
         const t0 = performance.now();
         cloth.step(dt, target, breeze.checked ? feel.wind * (0.6 + 0.4 * Math.sin(now / 700)) * (0.5 + 0.5 * Math.sin(now / 230 + 1.3)) : 0);
         simSum += performance.now() - t0;
+        syncRender(cloth.x, sim.map, pos.array);
         pos.needsUpdate = true;
         geo.computeVertexNormals();
-        follow.update();
-        tGeo.attributes.position.needsUpdate = true;
-        tGeo.computeVertexNormals();
         renderer.render(scene, camera);
         frames++;
         if (now - last >= 1000) {
-          info.textContent = `${frames} fps · cloth ${(simSum / frames).toFixed(1)} ms · ${geo.index.count / 3} tris + ${tGeo.index.count / 3} trim`;
+          info.textContent = `${frames} fps · cloth ${(simSum / frames).toFixed(1)} ms · ${geo.index.count / 3} tris`;
           frames = 0; simSum = 0; last = now;
         }
       });
