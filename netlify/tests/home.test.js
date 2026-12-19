@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import home from "./home.js";
+import home from "../edge-functions/home.js";
 
 let env;
 beforeEach(() => {

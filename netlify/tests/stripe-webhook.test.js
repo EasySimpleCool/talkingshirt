@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import webhook from "./stripe-webhook.js";
+import webhook from "../functions/stripe-webhook.js";
 
 const SECRET = "whsec_test";
 let env;

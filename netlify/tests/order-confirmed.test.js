@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import confirmed from "./order-confirmed.js";
+import confirmed from "../functions/order-confirmed.js";
 
 const stripe = vi.hoisted(() => ({ checkout: { sessions: { retrieve: vi.fn() } } }));
 vi.mock("stripe", () => ({ default: vi.fn(function () { return stripe; }) }));

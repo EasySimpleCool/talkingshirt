@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import checkout, { config } from "./create-checkout.js";
+import checkout, { config } from "../functions/create-checkout.js";
 
 const stripe = vi.hoisted(() => ({
   checkout: { sessions: { list: vi.fn(), create: vi.fn(), expire: vi.fn() } },

@@ -28,6 +28,7 @@ public/
 scripts/                 # Dev server; icon sprite builder (docs/icons.md)
 netlify/functions/       # Stripe checkout, webhook, confirmation-page render
 netlify/edge-functions/  # Home page: injects order state into index.html
+netlify/tests/           # Tests for the two above. Netlify bundles every file in those folders, so no tests there (a test in edge-functions fails the deploy)
 docs/                    # Internal docs and dev-only assets (not deployed)
 ```
 
