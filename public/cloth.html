@@ -149,7 +149,7 @@
 
       const camera = new THREE.PerspectiveCamera(25, 1, 0.05, 20);
 
-      // The shirt, in metres (see docs/3d-shirt.md): ~0.61 wide and tall, hem at y = 0, front facing +Z.
+      // The shirt, in metres (see docs/3d-shirt.md): ~0.79 wide and tall, hem at y = 0, front facing +Z.
       const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-sim.glb");
       const shirt = gltf.scene.getObjectByProperty("isMesh", true);
       const geo = shirt.geometry;
@@ -194,7 +194,7 @@
       // position and normal attributes (only its index and UVs are its own), so as the cloth moves
       // the print moves with it, at no extra cost. UVs are a flat projection of the rest pose, and
       // the canvas is transparent at its edges, so the ragged triangle border never shows.
-      const PRINT_W = 0.155; // see 3d.html
+      const PRINT_W = 0.20; // the same share of the shirt's width as 3d.html's 0.155 on the old 0.61 m cut
       const CHEST_FROM_TOP = 0.24;
       const cv = Object.assign(document.createElement("canvas"), { width: 2048, height: 512 });
       const PRINT_H = PRINT_W * cv.height / cv.width;

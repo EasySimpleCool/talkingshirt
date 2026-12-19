@@ -5,7 +5,9 @@ The end goal is a 3D shirt that people type directly on. This is the proof of co
 ## Files
 
 - `public/3d.html`: the sandbox. A three.js scene, the shirt, and the text as a decal on the chest. The field's text is drawn into a canvas texture, so typing redraws the canvas and nothing else. Colours are read from the `--output-color-*` tokens.
-- `public/assets/models/shirt-rough.glb`: the shirt, 34,016 triangles and 20,614 vertices, about 0.61 m wide and tall, origin at the hem's centre, front facing +Z. One flat black material (the page overrides its colour from a token) and no UVs, so text has to be a projected decal.
+- `public/assets/models/shirt-sim-full.glb`: the shirt `3d.html` loads. 8,637 triangles and 4,376 vertices (158 KB), about 0.79 m wide and tall, origin at the hem's centre, front facing +Z. One flat material (the page overrides its colour from a token) and no UVs, so text has to be a projected decal. Made in CLO3D (see "Where the model came from").
+- `public/assets/models/shirt-rough.glb` and `shirt-sim-proxy.glb`: the earlier shirt cut from the Grab3D model (34,016 and 4,803 triangles, about 0.61 m wide). No page loads them now. They are kept to compare against.
+- `scripts/model/`: the pipeline that turns a CLO export into these files (see "Regenerating from CLO"). Node only, using the `@gltf-transform/core` and `meshoptimizer` dev dependencies.
 - `public/js/vendor/three/`: a pinned copy of three.js 0.187.0 (from npm; that release ships no minified build) plus the addons the sandbox uses: GLTFLoader (with BufferGeometryUtils and SkeletonUtils), OrbitControls, DecalGeometry and RoomEnvironment. Never edit these. To move to a new release: `npm pack three@<version>`, extract it, and copy the same files over, keeping the layout (`three.module.js` and `three.core.js` next to each other, addons under `addons/`). The import map in `3d.html` points at them.
 
 ## Cloth (a shirt that moves)
@@ -13,14 +15,14 @@ The end goal is a 3D shirt that people type directly on. This is the proof of co
 `/cloth.html` is the second sandbox. Drag sideways to spin the shirt (it only turns about its vertical axis, and keeps turning when thrown), double-tap to face front, pick a feel (Calm, Soft or Lively) and tick Breeze for a gust. The shirt lags behind the turn, ripples and settles, and the text rides on it.
 
 - `public/js/cloth.js`: the solver, plain JS with no dependencies (XPBD cloth: stretch and bend constraints, small steps, no collisions). Every point is also tied to its place on the shirt by a soft attachment. `soft` runs from 0 (pinned) to 1 (loosest), so the shirt keeps its shape and only sways where it is loose. That replaces needing a body collider inside it. Tested in `scripts/cloth.test.js`.
-- `public/assets/models/shirt-sim.glb`: the light mesh that is simulated and drawn, 4,803 triangles and 2,494 vertices (59 KB). It's the cut shirt run through vertex clustering (0.018 m cells), so it is coarse and lumpy. The Blender retopo replaces it.
-- `public/cloth.html`: loads the proxy, sets the softness map (collar and shoulders pinned, the chest nearly rigid, the hem and sleeve ends loose), and runs the solver in place on the geometry's own position array. The text decal reuses the shirt's position and normal attributes, with only its own index and UVs (a flat projection of the rest pose), so the print follows the cloth for free. This is why `DecalGeometry` isn't used here: it is built once for a static mesh.
+- `public/assets/models/shirt-sim.glb`: the mesh that is simulated and drawn. 4,799 triangles and 2,457 vertices (89 KB), about 0.79 m wide and tall. It is `shirt-sim-full.glb` simplified with the open borders locked. The seams are welded, so every stretch and bend constraint crosses them, and the neck, hem and two sleeve ends are the only open edges.
+- `public/cloth.html`: loads `shirt-sim.glb`, sets the softness map (collar and shoulders pinned, the chest nearly rigid, the hem and sleeve ends loose), and runs the solver in place on the geometry's own position array. The text decal reuses the shirt's position and normal attributes, with only its own index and UVs (a flat projection of the rest pose), so the print follows the cloth for free. This is why `DecalGeometry` isn't used here: it is built once for a static mesh.
 
-The solver's cost is about 2.5 to 3.3 ms a frame on a desktop (8 substeps, 2,494 particles). The same solver took 26 ms a frame on the 34k-triangle cut, which is why the proxy exists. Phones are untested.
+The solver's cost is about 2 to 3 ms a frame on a desktop (8 substeps, 2,457 particles). `scripts/model/bench-cloth.mjs` measures it, and `shirt-sim-full.glb` (4,376 particles) costs about twice as much. The same solver took 26 ms a frame on the 34k-triangle Grab3D cut, which is why the simulation uses a light mesh. Phones are untested.
 
 ### Why it was jittery, and the feel presets
 
-The first version twitched. Replaying a human-paced flick with uneven frame and pointer timing (Node, same proxy), the worst single vertex jerked by 62 mm per frame squared at the hem and 115 at the sleeves. Making the cloth stiffer did not help. What did:
+The first version twitched. Replaying a human-paced flick with uneven frame and pointer timing (Node, on the old Grab3D proxy), the worst single vertex jerked by 62 mm per frame squared at the hem and 115 at the sleeves. Making the cloth stiffer did not help. What did:
 
 - The drag no longer moves the shirt once per pointer event. The finger sets a goal and the shirt eases toward it (`ease`, per second). This is the biggest lever: easing at 10 instead of 25 cut the jerk about 2.5 times, because a loosely held vertex inherits any sudden change in the turn.
 - The solver glides its pinned and attached targets through the frame's substeps instead of jumping them once, and damps motion relative to the target's own velocity.
@@ -35,24 +37,50 @@ The Calm / Soft / Lively toggle on the page (`FEELS` in `cloth.html`) sets `ease
 | Soft (default) | 20 / 25 | 4.7 / 9.7 |
 | Calm | 8 / 10 | 2.9 / 5.3 |
 
-Other knobs: the defaults in `createCloth` (`attachSoft` sets how loose the loose parts are, `damping` how fast the swing dies, `gravity` is low on purpose) and the softness map in `cloth.html`. These numbers come from a replayed flick on a desktop, not from hands on a phone.
+Other knobs: the defaults in `createCloth` (`attachSoft` sets how loose the loose parts are, `damping` how fast the swing dies, `gravity` is low on purpose) and the softness map in `cloth.html`. These numbers come from a replayed flick on a desktop, not from hands on a phone. The table was measured on the old Grab3D proxy. The CLO shirt is bigger and sways further under the same Soft feel (`bench-cloth.mjs`: 76 mm against 40 mm), so tune the presets again by feel, starting with `FEELS.soft.cloth.attachSoft`.
 
-Limits: no collisions or self-collision; the proxy's ragged edges and holes are visible; it simulates every frame even when settled (it should sleep once at rest, so rendering can go back to on-demand); no reduced-motion handling yet.
+Limits: no collisions or self-collision; it simulates every frame even when settled (it should sleep once at rest, so rendering can go back to on-demand); no reduced-motion handling yet.
 
 ## Where the model came from
 
-Cut from Grab3D's [Man in T-Shirt and Jeans](https://grab3d.com/models/characters/man-in-t-shirt/), light GLB. CC0, no attribution needed, but its LICENSE.txt discloses it as AI-assisted (Meshy base mesh, cleaned in Blender).
+Modelled in CLO3D from our own pattern, drafted to the AS Colour Classic Tee 5026 size chart (size LRG: 56.5 cm body width, 77.5 cm length). It is our own work, so there is no third-party licence or attribution. The source is a CLO project (`.zprj`) on Quincey's machine, not in the repo.
 
-That file is one mesh with one material and one 1K atlas, so the shirt isn't a separate object. The cut classified every triangle by the atlas colour under it (heather grey is shirt, against skin, denim and shoes) and kept the largest connected piece. That is a rough cut and the throwaway script isn't in the repo. The borders are jagged (collar, hem, sleeve ends) and there are small holes, which show as white specks. Cleaning that up in Blender is the next step for the model: tidy the borders, decimate to about 15 to 20k triangles, bake normal and AO maps from the 372k full-quality version, and unwrap a clean chest area so text can move from a decal to the UVs.
+### The earlier cut (Grab3D)
+
+Before the CLO shirt, the sandboxes used a shirt cut from Grab3D's [Man in T-Shirt and Jeans](https://grab3d.com/models/characters/man-in-t-shirt/), light GLB. CC0, no attribution needed, but its LICENSE.txt discloses it as AI-assisted (Meshy base mesh, cleaned in Blender). Those files are `shirt-rough.glb` and `shirt-sim-proxy.glb`.
+
+That file is one mesh with one material and one 1K atlas, so the shirt isn't a separate object. The cut classified every triangle by the atlas colour under it (heather grey is shirt, against skin, denim and shoes) and kept the largest connected piece. That was a rough cut and the throwaway script isn't in the repo. The borders were jagged (collar, hem, sleeve ends) and there were small holes, which showed as white specks. That is why the CLO shirt replaced it.
+
+## Regenerating from CLO
+
+In CLO:
+
+1. Select all pieces and set Particle Distance to 20 mm.
+2. Simulate, then Freeze.
+3. File, Export, glTF 2.0, format GLB, with these options: Select All Patterns only (no avatar), Single Object, Thin, Unified UV, image size 1024, normal map off, scale m, axis X / Y-up / Z with no inverts, lights and animation off.
+
+Then run:
+
+```
+node scripts/model/prep-shirt.mjs Classic.glb public/assets/models/shirt-sim-full.glb
+node scripts/model/simplify-shirt.mjs public/assets/models/shirt-sim-full.glb public/assets/models/shirt-sim.glb 14400
+node scripts/model/bench-cloth.mjs public/js/cloth.js public/assets/models/shirt-sim.glb
+```
+
+- `prep-shirt.mjs` welds the seams, makes one mesh and one primitive, puts it in metres with the hem at y = 0, centred, front facing +Z, and gives it a plain material. It finds the weld tolerance itself (the smallest that leaves 4 open loops) and prints its checks. It warns about the missing `KHR_materials_specular` extension, which is harmless.
+- `simplify-shirt.mjs`'s last argument is an index count (3 times the triangles), so 14400 means about 4,800 triangles.
+- Both scripts write separate position and normal attributes, not glTF Transform's default interleaved layout. `cloth.html` simulates in place on the position attribute's own array, and an interleaved one would load as an `InterleavedBufferAttribute` with positions and normals mixed together (and no `setUsage`, so the page fails to load).
+- The prepared GLB has no UVs: welding merges the vertices along UV seams. That is fine while the text is a projected decal. When the print moves to UVs, export a separate render mesh with CLO's UVs, unwelded, and keep the welded one for the physics.
 
 ## Tuning constants in `3d.html`
 
-`PRINT_W` (0.155 m) and `CHEST_FROM_TOP` (0.24) place the print box where the PNG's does: its 22% box is about 25% of the shirt's width, and the chest row is about 24% of the shirt's height below the top. The shirt reads charcoal, not the PNG's black, because it uses the `--output-color-fg` token (`#424242`) under dim light.
+`PRINT_W` (0.20 m, in both pages) and `CHEST_FROM_TOP` (0.24) place the print box where the PNG's does: its 22% box is about 25% of the shirt's width (0.20 of 0.785 m; it was 0.155 on the old 0.61 m cut), and the chest row is about 24% of the shirt's height below the top. `CHEST_FROM_TOP` is a fraction, so it didn't change with the model. The shirt reads charcoal, not the PNG's black, because it uses the `--output-color-fg` token (`#424242`) under dim light.
 
 ## Not done yet
 
 - The edit/preview zoom, the invisible native input with the text and caret drawn on the model, and tap-to-place caret (raycast the simulated positions, not the rest pose).
-- Cloth: sleep when settled, reduced motion, tilt-driven swing (iOS needs a permission prompt from a tap), and the Blender retopo to replace the clustered proxy.
+- Cloth: sleep when settled, reduced motion, and tilt-driven swing (iOS needs a permission prompt from a tap).
+- Text on the UVs instead of a decal (needs the unwelded render mesh, see "Regenerating from CLO").
 - Porting into `index.html`: PNG fallback, losing the WebGL context on iOS, render only when something changes, reduced motion.
 - Bytes: the vendored three.js is about 420 KB gzipped (`three.module.js` plus `three.core.js`) before addons and the model. Minify or tree-shake before it goes anywhere near the real page.
 - Real phones: only checked in headless Chromium, WebKit and Firefox, where frame rates mean nothing (software rendering).

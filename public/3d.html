@@ -136,8 +136,8 @@
       controls.minDistance = 0.3;
       controls.maxDistance = 6; // above the narrowest phone's fit distance (~3.6 m), or the clamp zooms the shirt past the edges
 
-      // The shirt is ~0.61 m wide and tall; frame all of it with some air.
-      const SHIRT = { w: 0.614, h: 0.61 };
+      // The shirt is ~0.79 m wide and tall; frame all of it with some air.
+      const SHIRT = { w: 0.785, h: 0.793 };
       // `free` is the share of the canvas height left clear of the panel.
       const fitDistance = (free) => {
         const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -159,10 +159,10 @@
 
       // The print box, in metres, measured from the PNG: its 22% box is ~25% of the
       // shirt's width, and the chest row sits ~24% of the shirt's height below the top.
-      const PRINT_W = 0.155;
+      const PRINT_W = 0.20;
       const CHEST_FROM_TOP = 0.24;
 
-      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-rough.glb");
+      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-sim-full.glb");
       const shirt = gltf.scene.getObjectByProperty("isMesh", true);
       shirt.material = new THREE.MeshPhysicalMaterial({
         color: token("--output-color-fg"),
