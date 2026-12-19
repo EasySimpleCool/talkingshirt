@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en" data-displaymode="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-visual" />
+    <meta name="robots" content="noindex" />
+    <title>TalkingSh*rt cloth sandbox</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/css/main.css" />
+    <!-- Sandbox for a shirt that moves (docs/3d-shirt.md). The simulated mesh is the light
+         shirt-sim.glb proxy, and the text decal shares its vertices, so the print rides the
+         cloth. Not linked from the site; index.html is untouched. -->
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+
+      canvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100svh;
+        display: block;
+        touch-action: none;
+        cursor: grab;
+      }
+
+      .panel {
+        position: fixed;
+        top: var(--output-number-static-24);
+        left: var(--output-number-static-24);
+        right: var(--output-number-static-24);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--output-number-static-24);
+        pointer-events: none;
+      }
+
+      .panel input[type="text"] {
+        width: 100%;
+        max-width: 20em;
+        box-sizing: border-box;
+        text-align: center;
+        font-family: inherit;
+        color: var(--output-color-fg);
+        background: var(--output-color-bg);
+        border: var(--comp-border-width) solid var(--output-color-fg-alt);
+        pointer-events: auto;
+      }
+
+      .panel p,
+      .panel label {
+        margin: 0;
+        color: var(--output-color-fg-alt);
+        text-align: center;
+      }
+
+      .panel label {
+        pointer-events: auto;
+      }
+
+      .feels {
+        display: flex;
+        gap: var(--output-number-static-24);
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/js/vendor/three/three.module.js",
+          "three/addons/": "/js/vendor/three/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas></canvas>
+    <div class="panel">
+      <input
+        type="text"
+        class="type-medium"
+        maxlength="12"
+        value="Talk some sh*rt"
+        aria-label="Shirt text"
+        enterkeyhint="done"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <p class="type-small" id="info">Loading…</p>
+      <p class="type-small">Drag sideways to spin, double-tap to face front</p>
+      <div class="feels" role="radiogroup" aria-label="Cloth feel">
+        <label class="type-small"><input type="radio" name="feel" value="calm" /> Calm</label>
+        <label class="type-small"><input type="radio" name="feel" value="soft" checked /> Soft</label>
+        <label class="type-small"><input type="radio" name="feel" value="lively" /> Lively</label>
+      </div>
+      <label class="type-small"><input type="checkbox" id="breeze" /> Breeze</label>
+    </div>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+      import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+      import { createCloth } from "/js/cloth.js";
+
+      const canvas = document.querySelector("canvas");
+      const input = document.querySelector("input[type=text]");
+      const breeze = document.getElementById("breeze");
+      const info = document.getElementById("info");
+
+      // Colours come from the output tokens. They are var() chains, so let the
+      // browser resolve one on a probe element rather than parsing the CSS.
+      const probe = document.body.appendChild(document.createElement("i"));
+      const token = (name) => {
+        probe.style.color = `var(${name})`;
+        return getComputedStyle(probe).color;
+      };
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      } catch {
+        info.textContent = "WebGL isn't available here.";
+        throw new Error("no WebGL");
+      }
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); info.textContent = "WebGL context lost"; });
+      canvas.addEventListener("webglcontextrestored", () => { info.textContent = "WebGL context restored"; });
+
+      const scene = new THREE.Scene();
+      scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.5; // the token's dark grey reads as a black tee only under dim light
+      const key = new THREE.DirectionalLight(0xffffff, 1.5);
+      key.position.set(-1, 1.5, 2);
+      scene.add(key);
+
+      const camera = new THREE.PerspectiveCamera(25, 1, 0.05, 20);
+
+      // The shirt, in metres (see docs/3d-shirt.md): ~0.61 wide and tall, hem at y = 0, front facing +Z.
+      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-sim.glb");
+      const shirt = gltf.scene.getObjectByProperty("isMesh", true);
+      const geo = shirt.geometry;
+      const pos = geo.attributes.position;
+      pos.setUsage(THREE.DynamicDrawUsage);
+      geo.computeVertexNormals();
+      const rest = Float32Array.from(pos.array);
+      const n = rest.length / 3;
+      shirt.frustumCulled = false; // its bounds change every frame
+      shirt.material = new THREE.MeshPhysicalMaterial({
+        color: token("--output-color-fg"),
+        roughness: 0.9,
+        sheen: 0.5,
+        sheenRoughness: 0.5,
+        sheenColor: token("--output-color-bg"),
+        side: THREE.DoubleSide,
+      });
+      scene.add(shirt);
+
+      let top = -Infinity, bottom = Infinity, halfW = 0;
+      for (let i = 0; i < n; i++) {
+        top = Math.max(top, rest[i * 3 + 1]);
+        bottom = Math.min(bottom, rest[i * 3 + 1]);
+        halfW = Math.max(halfW, Math.abs(rest[i * 3]));
+      }
+      const H = top - bottom;
+      const pivot = new THREE.Vector3(0, bottom + H / 2, 0);
+
+      // How loosely each point is tied to the shirt's pose: the collar and shoulders are pinned,
+      // the chest (where the print sits) is nearly rigid, and the hem and sleeve ends are loose.
+      const smooth = (a, b, v) => {
+        const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+      };
+      const soft = Float32Array.from({ length: n }, (_, i) => {
+        const t = (top - rest[i * 3 + 1]) / H, side = Math.abs(rest[i * 3]) / halfW;
+        return t < 0.06 ? 0 : Math.max(0.04, smooth(0.3, 1, t), smooth(0.55, 1, side));
+      });
+      const cloth = createCloth(rest, geo.index.array, soft, {}, pos.array); // simulates in place
+
+      // The text: a canvas texture on the chest triangles. The decal geometry reuses the shirt's own
+      // position and normal attributes (only its index and UVs are its own), so as the cloth moves
+      // the print moves with it, at no extra cost. UVs are a flat projection of the rest pose, and
+      // the canvas is transparent at its edges, so the ragged triangle border never shows.
+      const PRINT_W = 0.155; // see 3d.html
+      const CHEST_FROM_TOP = 0.24;
+      const cv = Object.assign(document.createElement("canvas"), { width: 2048, height: 512 });
+      const PRINT_H = PRINT_W * cv.height / cv.width;
+      const chestY = top - CHEST_FROM_TOP * H;
+      const MARGIN = 0.04; // wider than a triangle, so the printed box is always covered
+      const decalIndex = [];
+      for (let t = 0; t < geo.index.count; t += 3) {
+        const ids = [0, 1, 2].map((k) => geo.index.array[t + k]);
+        const c = [0, 1, 2].map((a) => (rest[ids[0] * 3 + a] + rest[ids[1] * 3 + a] + rest[ids[2] * 3 + a]) / 3);
+        if (c[2] > 0.05 && Math.abs(c[0]) < PRINT_W / 2 + MARGIN && Math.abs(c[1] - chestY) < PRINT_H / 2 + MARGIN) decalIndex.push(...ids);
+      }
+      const uv = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        uv[i * 2] = rest[i * 3] / PRINT_W + 0.5;
+        uv[i * 2 + 1] = (rest[i * 3 + 1] - chestY) / PRINT_H + 0.5;
+      }
+      const decalGeo = new THREE.BufferGeometry();
+      decalGeo.setAttribute("position", pos);
+      decalGeo.setAttribute("normal", geo.attributes.normal);
+      decalGeo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      decalGeo.setIndex(decalIndex);
+
+      const g = cv.getContext("2d");
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      const ink = token("--output-color-bg");
+      const draw = () => {
+        g.clearRect(0, 0, cv.width, cv.height);
+        g.fillStyle = ink;
+        g.font = `700 ${cv.width / 8}px Inter, sans-serif`; // 8em across the print box, like the page's chest text
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(input.value, cv.width / 2, cv.height / 2, cv.width);
+        tex.needsUpdate = true;
+      };
+      const decal = new THREE.Mesh(
+        decalGeo,
+        new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false }),
+      );
+      decal.frustumCulled = false;
+      scene.add(decal);
+
+      // Letters, numbers and spaces only, same rule as the page.
+      const DISALLOWED = /[^\p{L}\p{Nd} ]/gu;
+      input.addEventListener("input", () => {
+        input.value = input.value.replace(DISALLOWED, "");
+        draw();
+      });
+      draw();
+      document.fonts.load("700 64px Inter").then(draw);
+
+      // Camera: face-on, the whole shirt framed in the space below the panel.
+      const panel = document.querySelector(".panel");
+      const fitDistance = (free) => {
+        const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        return 1.2 * Math.max(H / 2 / (t * free), (2 * halfW) / 2 / (t * camera.aspect));
+      };
+      let size = "";
+      const resize = () => {
+        const w = canvas.clientWidth, h = canvas.clientHeight, panelBottom = Math.round(panel.getBoundingClientRect().bottom);
+        if (`${w}x${h}x${panelBottom}` === size) return;
+        size = `${w}x${h}x${panelBottom}`;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.setViewOffset(w, h, 0, -panelBottom / 2, w, h); // slides the picture down by half the panel
+        camera.updateProjectionMatrix();
+        camera.position.set(pivot.x, pivot.y, fitDistance((h - panelBottom) / h));
+        camera.lookAt(pivot);
+      };
+      resize();
+      addEventListener("resize", resize);
+
+      // The feel presets. ease: how fast the shirt catches up to the finger, per second (lower is
+      // smoother, and it matters most: a loosely held vertex inherits any sudden change in the turn).
+      // sens: radians per pixel dragged. cap: the fastest throw, rad/s. wind: breeze strength.
+      // cloth: the solver's options, see createCloth in js/cloth.js. "lively" is the old settings.
+      const FEELS = {
+        calm: { ease: 7, sens: 0.006, cap: 5, wind: 0.4, cloth: { attachSoft: 1.5e-3, damping: 10, bend: 5e-4, gravity: 1 } },
+        soft: { ease: 10, sens: 0.008, cap: 8, wind: 0.8, cloth: { attachSoft: 3e-3, damping: 8, bend: 1e-3, gravity: 2 } },
+        lively: { ease: 25, sens: 0.01, cap: 12, wind: 1.5, cloth: { attachSoft: 3e-3, damping: 2, bend: 1e-3, gravity: 2 } },
+      };
+      const radios = document.querySelectorAll("input[name=feel]");
+      let feel = FEELS[document.querySelector("input[name=feel]:checked").value]; // a reload can restore a different choice
+      cloth.setOptions(feel.cloth);
+      for (const radio of radios) radio.addEventListener("change", () => { feel = FEELS[radio.value]; cloth.setOptions(feel.cloth); });
+
+      // Drag sideways to turn the shirt. The finger sets a goal and the shirt eases toward it each frame:
+      // pointer events arrive unevenly, and a shirt that jumped with each one would twitch. Only the
+      // attachment targets turn; the cloth follows and lags.
+      let yaw = 0, goal = 0, yawVel = 0, dragging = false, lastX = 0, lastTap = 0, home = false;
+      canvas.addEventListener("pointerdown", (e) => {
+        home = e.timeStamp - lastTap < 300; // a double-tap turns the shirt back to face front
+        lastTap = e.timeStamp;
+        dragging = true;
+        goal = yaw;
+        lastX = e.clientX;
+        canvas.setPointerCapture(e.pointerId);
+        canvas.style.cursor = "grabbing";
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        home = false;
+        goal += (e.clientX - lastX) * feel.sens;
+        lastX = e.clientX;
+      });
+      const release = () => { dragging = false; canvas.style.cursor = "grab"; };
+      canvas.addEventListener("pointerup", release);
+      canvas.addEventListener("pointercancel", release);
+
+      const target = new Float32Array(rest.length);
+      const aim = () => { // turn the rest pose about the vertical axis through the shirt's centre
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        for (let i = 0; i < n; i++) {
+          const dx = rest[i * 3] - pivot.x, dz = rest[i * 3 + 2] - pivot.z;
+          target[i * 3] = c * dx + s * dz + pivot.x;
+          target[i * 3 + 1] = rest[i * 3 + 1];
+          target[i * 3 + 2] = -s * dx + c * dz + pivot.z;
+        }
+      };
+
+      let frames = 0, last = performance.now(), prev = last, dtS = 1 / 60, prevYaw = 0, simSum = 0;
+      renderer.setAnimationLoop((now) => {
+        // A frame time that wobbles from frame to frame wobbles the physics with it, so use a smoothed one.
+        dtS += (Math.min(1 / 30, Math.max(1 / 120, (now - prev) / 1000)) - dtS) * 0.1;
+        prev = now;
+        const dt = dtS;
+        if (home && !dragging) { // ease to the nearest front-facing turn
+          yaw += (Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI - yaw) * (1 - Math.exp(-6 * dt));
+          yawVel = 0;
+        } else if (dragging) { // follow the finger, keeping a smoothed speed for the throw
+          yaw += (goal - yaw) * (1 - Math.exp(-feel.ease * dt));
+          const v = Math.max(-feel.cap, Math.min(feel.cap, (yaw - prevYaw) / dt));
+          yawVel += (v - yawVel) * (1 - Math.exp(-dt / 0.05));
+        } else { // a thrown shirt keeps turning, slowing down
+          yaw += yawVel * dt;
+          yawVel *= Math.exp(-3 * dt);
+        }
+        prevYaw = yaw;
+        aim();
+        const t0 = performance.now();
+        cloth.step(dt, target, breeze.checked ? feel.wind * (0.6 + 0.4 * Math.sin(now / 700)) * (0.5 + 0.5 * Math.sin(now / 230 + 1.3)) : 0);
+        simSum += performance.now() - t0;
+        pos.needsUpdate = true;
+        geo.computeVertexNormals();
+        renderer.render(scene, camera);
+        frames++;
+        if (now - last >= 1000) {
+          info.textContent = `${frames} fps · cloth ${(simSum / frames).toFixed(1)} ms · ${geo.index.count / 3} tris`;
+          frames = 0; simSum = 0; last = now;
+        }
+      });
+    </script>
+  </body>
+</html>

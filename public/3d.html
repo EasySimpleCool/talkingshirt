@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en" data-displaymode="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-visual" />
+    <meta name="robots" content="noindex" />
+    <title>TalkingSh*rt 3D sandbox</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/css/main.css" />
+    <!-- Sandbox for the 3D shirt (docs/3d-shirt.md). Not linked from the site;
+         index.html is untouched. Three.js is a pinned copy in public/js/vendor. -->
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+
+      /* Sized from the small viewport height, which the phone keyboard never
+         changes, so the drawing buffer isn't reallocated while it slides. */
+      canvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100svh;
+        display: block;
+      }
+
+      .panel {
+        position: fixed;
+        top: var(--output-number-static-24);
+        left: var(--output-number-static-24);
+        right: var(--output-number-static-24);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--output-number-static-24);
+        pointer-events: none;
+      }
+
+      .panel input {
+        width: 100%;
+        max-width: 20em;
+        box-sizing: border-box;
+        text-align: center;
+        font-family: inherit;
+        color: var(--output-color-fg);
+        background: var(--output-color-bg);
+        border: var(--comp-border-width) solid var(--output-color-fg-alt);
+        pointer-events: auto;
+      }
+
+      .panel p {
+        margin: 0;
+        color: var(--output-color-fg-alt);
+        text-align: center;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/js/vendor/three/three.module.js",
+          "three/addons/": "/js/vendor/three/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas></canvas>
+    <div class="panel">
+      <input
+        type="text"
+        class="type-medium"
+        maxlength="12"
+        value="Talk some sh*rt"
+        aria-label="Shirt text"
+        enterkeyhint="done"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <p class="type-small" id="info">Loading…</p>
+    </div>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+      import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";
+      import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+      const canvas = document.querySelector("canvas");
+      const input = document.querySelector("input");
+      const info = document.getElementById("info");
+
+      // Colours come from the output tokens. They are var() chains, so let the
+      // browser resolve one on a probe element rather than parsing the CSS.
+      const probe = document.body.appendChild(document.createElement("i"));
+      const token = (name) => {
+        probe.style.color = `var(${name})`;
+        return getComputedStyle(probe).color;
+      };
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      } catch {
+        info.textContent = "WebGL isn't available here.";
+        throw new Error("no WebGL");
+      }
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); info.textContent = "WebGL context lost"; });
+      canvas.addEventListener("webglcontextrestored", () => { info.textContent = "WebGL context restored"; });
+
+      const scene = new THREE.Scene();
+      scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.5; // the token's dark grey reads as a black tee only under dim light
+      const key = new THREE.DirectionalLight(0xffffff, 1.5);
+      key.position.set(-1, 1.5, 2);
+      scene.add(key);
+
+      const camera = new THREE.PerspectiveCamera(25, 1, 0.05, 20);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enablePan = false;
+      controls.enableDamping = true;
+      controls.minDistance = 0.3;
+      controls.maxDistance = 6; // above the narrowest phone's fit distance (~3.6 m), or the clamp zooms the shirt past the edges
+
+      // The shirt is ~0.61 m wide and tall; frame all of it with some air.
+      const SHIRT = { w: 0.614, h: 0.61 };
+      // `free` is the share of the canvas height left clear of the panel.
+      const fitDistance = (free) => {
+        const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        return 1.2 * Math.max(SHIRT.h / 2 / (t * free), SHIRT.w / 2 / (t * camera.aspect));
+      };
+      // The panel sits over the top of the canvas; the shirt is framed in the space below it.
+      const panel = document.querySelector(".panel");
+      let size = "";
+      const resize = () => {
+        const w = canvas.clientWidth, h = canvas.clientHeight, top = Math.round(panel.getBoundingClientRect().bottom);
+        if (`${w}x${h}x${top}` === size) return;
+        size = `${w}x${h}x${top}`;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.setViewOffset(w, h, 0, -top / 2, w, h); // slides the picture down by half the panel
+        camera.updateProjectionMatrix();
+        camera.position.sub(controls.target).setLength(fitDistance((h - top) / h)).add(controls.target);
+      };
+
+      // The print box, in metres, measured from the PNG: its 22% box is ~25% of the
+      // shirt's width, and the chest row sits ~24% of the shirt's height below the top.
+      const PRINT_W = 0.155;
+      const CHEST_FROM_TOP = 0.24;
+
+      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-rough.glb");
+      const shirt = gltf.scene.getObjectByProperty("isMesh", true);
+      shirt.material = new THREE.MeshPhysicalMaterial({
+        color: token("--output-color-fg"),
+        roughness: 0.9,
+        sheen: 0.5,
+        sheenRoughness: 0.5,
+        sheenColor: token("--output-color-bg"),
+        side: THREE.DoubleSide,
+      });
+      scene.add(gltf.scene);
+      scene.updateMatrixWorld(true);
+
+      const box = new THREE.Box3().setFromObject(shirt);
+      controls.target.set(0, (box.min.y + box.max.y) / 2, 0);
+      camera.position.set(0, controls.target.y, 1); // in front (+Z is the shirt's front); resize() sets the distance
+      resize();
+      addEventListener("resize", resize);
+
+      // The text is a decal: the chest patch of the shirt, projected straight on from
+      // the front, textured with a canvas. Built once; typing only redraws the canvas.
+      const chestY = box.max.y - CHEST_FROM_TOP * (box.max.y - box.min.y);
+      const hit = new THREE.Raycaster(new THREE.Vector3(0, chestY, 1), new THREE.Vector3(0, 0, -1)).intersectObject(shirt)[0];
+      const cv = Object.assign(document.createElement("canvas"), { width: 2048, height: 512 });
+      const g = cv.getContext("2d");
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      const ink = token("--output-color-bg");
+      const draw = () => {
+        g.clearRect(0, 0, cv.width, cv.height);
+        g.fillStyle = ink;
+        g.font = `700 ${cv.width / 8}px Inter, sans-serif`; // 8em across the print box, like the page's chest text
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(input.value, cv.width / 2, cv.height / 2, cv.width);
+        tex.needsUpdate = true;
+      };
+      scene.add(new THREE.Mesh(
+        new DecalGeometry(shirt, hit.point, new THREE.Euler(), new THREE.Vector3(PRINT_W, PRINT_W * cv.height / cv.width, 0.1)),
+        new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false }),
+      ));
+
+      // Letters, numbers and spaces only, same rule as the page.
+      const DISALLOWED = /[^\p{L}\p{Nd} ]/gu;
+      input.addEventListener("input", () => {
+        input.value = input.value.replace(DISALLOWED, "");
+        draw();
+      });
+      draw();
+      document.fonts.load("700 64px Inter").then(draw);
+
+      let frames = 0, last = performance.now();
+      renderer.setAnimationLoop((now) => {
+        controls.update();
+        renderer.render(scene, camera);
+        frames++;
+        if (now - last >= 1000) {
+          info.textContent = `${frames} fps · ${renderer.info.render.triangles.toLocaleString()} tris · ${canvas.width}×${canvas.height}`;
+          frames = 0;
+          last = now;
+        }
+      });
+    </script>
+  </body>
+</html>
