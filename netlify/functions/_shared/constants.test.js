@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { orderCapacityStatus, readOrdersFile, weekStartEpoch } from "./constants.js";
+import { orderCapacityStatus, orderTimezone, readOrdersFile, shopDate, weekStartEpoch } from "./constants.js";
 
 let env;
 beforeEach(() => {
@@ -34,6 +34,35 @@ describe("weekStartEpoch", () => {
   });
 });
 
+describe("shopDate", () => {
+  it("is the shop's day, not UTC's", () => {
+    // Sun 8 Dec 21:00 UTC is already Mon 9 Dec in Melbourne.
+    expect(shopDate(new Date("2024-12-08T21:00:00Z"))).toEqual({ iso: "2024-12-09", label: "09/12/24" });
+  });
+});
+
+describe("orderTimezone", () => {
+  it("falls back to Melbourne, and says so, when ORDER_TIMEZONE is not a time zone", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    env.ORDER_TIMEZONE = "Melbourne";
+    expect(orderTimezone()).toBe("Australia/Melbourne");
+    expect(log).toHaveBeenCalled();
+  });
+
+  it("uses a valid ORDER_TIMEZONE", () => {
+    env.ORDER_TIMEZONE = " Australia/Perth ";
+    expect(orderTimezone()).toBe("Australia/Perth");
+  });
+
+  it("keeps the weekly cap on after a typo, instead of failing open", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    env.ORDER_TIMEZONE = "Melbourne";
+    env.MAX_ORDERS_PER_WEEK = "1";
+    stubFetch(200, githubFile(order(new Date().toISOString())));
+    expect((await orderCapacityStatus()).ordersOpen).toBe(false);
+  });
+});
+
 describe("readOrdersFile", () => {
   it("decodes non-ASCII text as UTF-8", async () => {
     stubFetch(200, githubFile('{"text":"café 😀"}\n'));
@@ -53,7 +82,7 @@ describe("readOrdersFile", () => {
 
 describe("orderCapacityStatus", () => {
   it("is unlimited when no cap is set", async () => {
-    expect(await orderCapacityStatus()).toEqual({ ordersOpen: true, remaining: null, reason: null });
+    expect(await orderCapacityStatus()).toEqual({ ordersOpen: true, remaining: null });
   });
 
   it("is closed by the kill switch", async () => {
@@ -66,14 +95,14 @@ describe("orderCapacityStatus", () => {
     vi.setSystemTime(new Date("2024-12-11T00:00:00Z")); // Wed in Melbourne
     env.MAX_ORDERS_PER_WEEK = "3";
     stubFetch(200, githubFile(order("2024-12-01T00:00:00Z") + order("2024-12-10T00:00:00Z")));
-    expect(await orderCapacityStatus()).toEqual({ ordersOpen: true, remaining: 2, reason: null });
+    expect(await orderCapacityStatus()).toEqual({ ordersOpen: true, remaining: 2 });
   });
 
   it("closes at the total cap, nearest cap wins", async () => {
     env.MAX_ORDERS_TOTAL = "2";
     env.MAX_ORDERS_PER_WEEK = "10";
     stubFetch(200, githubFile(order("2024-12-01T00:00:00Z") + order("2024-12-10T00:00:00Z")));
-    expect(await orderCapacityStatus()).toEqual({ ordersOpen: false, remaining: 0, reason: "total" });
+    expect(await orderCapacityStatus()).toEqual({ ordersOpen: false, remaining: 0 });
   });
 
   it("fails open when GitHub is down", async () => {

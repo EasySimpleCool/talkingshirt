@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { isPickup, shopDate } from "./_shared/constants.js";
 
 // Serves the confirmation page with the fulfillment message baked in, so no
 // client JS is needed on success.html to swap pickup/delivery copy. Bundled
@@ -29,10 +30,10 @@ function htmlResponse(status, body) {
 
 async function renderMessage(message) {
   const tpl = await loadTemplate();
-  return tpl.replace(
-    /<!--SUCCESS_MESSAGE-->[^<]*/,
-    `<!--SUCCESS_MESSAGE-->${message}`,
-  );
+  const { iso, label } = shopDate();
+  return tpl
+    .replace(/<!--SUCCESS_MESSAGE-->[^<]*/, `<!--SUCCESS_MESSAGE-->${message}`)
+    .replace(/datetime="[^"]*"><!--ORDER_DATE-->[^<]*/, `datetime="${iso}"><!--ORDER_DATE-->${label}`);
 }
 
 export default async (req) => {
@@ -49,10 +50,7 @@ export default async (req) => {
   try {
     const stripe = new Stripe(secretKey);
     const session = await stripe.checkout.sessions.retrieve(sessionId);
-    const message =
-      session.shipping_cost?.amount_total === 0
-        ? PICKUP_MESSAGE
-        : DELIVERY_MESSAGE;
+    const message = isPickup(session) ? PICKUP_MESSAGE : DELIVERY_MESSAGE;
     return htmlResponse(200, await renderMessage(message));
   } catch (err) {
     console.error("Order confirmed lookup failed:", err);

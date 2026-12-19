@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { ordersFileApi, readOrdersFile } from "./_shared/constants.js";
+import { isPickup, ordersFileApi, readOrdersFile } from "./_shared/constants.js";
 
 function json(status, body) {
   return new Response(JSON.stringify(body), {
@@ -12,7 +12,9 @@ async function recordOrder(session) {
   // size + text come from checkout metadata (set in create-checkout.js).
   const size = session.metadata?.size;
   const text = session.metadata?.custom_text;
-  if (!text) throw new Error(`No custom text on session ${session.id}`);
+  // create-checkout puts the text on every session it makes, so one without it
+  // isn't ours (a Payment Link, a dashboard test). Retrying can never fix that.
+  if (!text) return null;
 
   const order = {
     ref: session.id.slice(-6).toUpperCase(),
@@ -20,33 +22,38 @@ async function recordOrder(session) {
     text,
     size: size || "?",
     qty: 1,
-    fulfillment: session.shipping_cost?.amount_total === 0 ? "pickup" : "delivery",
+    fulfillment: isPickup(session) ? "pickup" : "delivery",
     phone: session.customer_details?.phone ?? null,
     ts: new Date().toISOString(),
   };
 
   const { api, headers } = ordersFileApi();
-  const { text: existing, sha } = await readOrdersFile();
+  for (let attempt = 1; ; attempt++) {
+    const { text: existing, sha } = await readOrdersFile();
 
-  // Stripe retries webhooks — never record the same session twice
-  if (existing.includes(session.id)) return { ...order, duplicate: true };
+    // Stripe retries webhooks — never record the same session twice
+    if (existing.includes(session.id)) return { ...order, duplicate: true };
 
-  const updated = existing + JSON.stringify(order) + "\n";
-  const putRes = await fetch(api, {
-    method: "PUT",
-    headers,
-    body: JSON.stringify({
-      message: `order ${order.ref}: "${order.text}" (${order.size})`,
-      content: btoa(unescape(encodeURIComponent(updated))),
-      ...(sha && { sha }),
-    }),
-  });
-  if (!putRes.ok) {
+    const updated = existing + JSON.stringify(order) + "\n";
+    const putRes = await fetch(api, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({
+        message: `order ${order.ref}: "${order.text}" (${order.size})`,
+        content: btoa(unescape(encodeURIComponent(updated))),
+        ...(sha && { sha }),
+      }),
+    });
+    if (putRes.ok) return order;
+
+    // Another order landed between our read and write (409 stale sha, or 422
+    // when the file didn't exist at our read). Read again now: waiting for
+    // Stripe's retry leaves this paid order uncounted against the caps.
+    if ((putRes.status === 409 || putRes.status === 422) && attempt < 3) continue;
     throw new Error(
       `GitHub PUT failed: ${putRes.status} ${await putRes.text()}`,
     );
   }
-  return order;
 }
 
 export default async (req) => {
@@ -85,7 +92,9 @@ export default async (req) => {
     const session = event.data.object;
     try {
       const order = await recordOrder(session);
-      console.log("Order recorded:", order);
+      // Just the ref: the order record holds the customer's phone number.
+      if (!order) console.error(`Session ${session.id} has no custom text; not one of ours, ignoring`);
+      else console.log(order.duplicate ? "Order already recorded:" : "Order recorded:", order.ref);
     } catch (err) {
       console.error("Order recording failed:", err);
       // 500 → Stripe retries automatically; transient GitHub failures self-heal

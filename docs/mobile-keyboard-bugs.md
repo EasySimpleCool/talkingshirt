@@ -1,6 +1,6 @@
 # Mobile keyboard bugs: handoff notes
 
-Found while testing the zoom work on phones. Nothing here is fixed yet.
+Found while testing the zoom work on phones. Written before the keyboard pinning in `public/index.html` (`--vv-height` / `--vv-top`), and the Zoom button it mentions is gone; re-test each row on a phone before trusting this table.
 
 ## Bugs
 

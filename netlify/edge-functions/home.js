@@ -8,6 +8,7 @@
 import {
   UNIT_AMOUNT_CENTS,
   orderCapacityStatus,
+  shopDate,
 } from "../functions/_shared/constants.js";
 
 // create-checkout bounces failures back to /?checkout_error=<code>. The
@@ -43,11 +44,12 @@ function escapeHtml(s) {
 
 function renderStatusPost(status) {
   if (status.ordersOpen) return "";
+  const { iso, label } = shopDate();
   return `
     <div class="post" data-stack id="ordersPausedPost">
       <div class="post-head" data-row data-justify="between">
         <span class="post-label type-small">Paused</span>
-        <time class="post-date type-small" datetime="2026-12-02">02/12/26</time>
+        <time class="post-date type-small" datetime="${iso}">${label}</time>
       </div>
       <p class="post-body type-medium">
         Orders are paused for the moment — we'll be back on the tools soon.

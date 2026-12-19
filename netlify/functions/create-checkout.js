@@ -11,10 +11,18 @@ import { sanitiseCustomText } from "./_shared/sanitise.js";
 
 const OPEN_SESSION_MINUTES = 31;
 
-function redirect(location) {
+// The form posts here rather than to /.netlify/functions/create-checkout:
+// Netlify rate limits only apply to a function with a custom path.
+const CHECKOUT_PATH = "/api/create-checkout";
+
+// Remembers the buyer's open checkout so a retry can release it first (below).
+const SESSION_COOKIE = "ts_checkout";
+const SESSION_COOKIE_RE = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=(cs_\\w+)`);
+
+function redirect(location, headers = {}) {
   return new Response(null, {
     status: 303,
-    headers: { location, "cache-control": "no-store" },
+    headers: { location, "cache-control": "no-store", ...headers },
   });
 }
 
@@ -50,32 +58,7 @@ export default async (req) => {
     return errorRedirect(origin, "method");
   }
 
-  const capacity = await orderCapacityStatus();
-  if (!capacity.ordersOpen) {
-    return errorRedirect(origin, "paused");
-  }
-
-  const secretKey = Netlify.env.get("STRIPE_SECRET_KEY");
-  if (!secretKey) {
-    return errorRedirect(origin, "server");
-  }
-  const stripe = new Stripe(secretKey);
-
-  // Orders are only counted once paid, so unpaid checkouts still open (they
-  // expire after OPEN_SESSION_MINUTES) hold the last few shirts too. Fails
-  // open like the count itself.
-  // shortcut: sees at most 100 open sessions, enough while caps are small.
-  if (capacity.remaining != null) {
-    try {
-      const open = await stripe.checkout.sessions.list({ status: "open", limit: 100 });
-      if (open.data.length >= capacity.remaining) {
-        return errorRedirect(origin, "held");
-      }
-    } catch (err) {
-      console.error("Open session count failed; failing open:", err);
-    }
-  }
-
+  // Cheap checks first, so a junk post never costs a GitHub or Stripe call.
   let payload;
   try {
     payload = await readPayload(req);
@@ -91,6 +74,37 @@ export default async (req) => {
   }
   if (!textResult.ok) {
     return errorRedirect(origin, "text");
+  }
+
+  const capacity = await orderCapacityStatus();
+  if (!capacity.ordersOpen) {
+    return errorRedirect(origin, "paused");
+  }
+
+  const secretKey = Netlify.env.get("STRIPE_SECRET_KEY");
+  if (!secretKey) {
+    return errorRedirect(origin, "server");
+  }
+  const stripe = new Stripe(secretKey);
+
+  // Release this buyer's earlier unpaid checkout first: it would count as a
+  // held shirt against their own retry. A paid or expired one just errors.
+  const previous = req.headers.get("cookie")?.match(SESSION_COOKIE_RE)?.[1];
+  if (previous) await stripe.checkout.sessions.expire(previous).catch(() => {});
+
+  // Orders are only counted once paid, so unpaid checkouts still open (they
+  // expire after OPEN_SESSION_MINUTES) hold the last few shirts too. Fails
+  // open like the count itself.
+  // shortcut: sees at most 100 open sessions, enough while caps are small.
+  if (capacity.remaining != null) {
+    try {
+      const open = await stripe.checkout.sessions.list({ status: "open", limit: 100 });
+      if (open.data.length >= capacity.remaining) {
+        return errorRedirect(origin, "held");
+      }
+    } catch (err) {
+      console.error("Open session count failed; failing open:", err);
+    }
   }
 
   const text = textResult.text;
@@ -141,9 +155,16 @@ export default async (req) => {
       cancel_url: `${origin}/`,
     });
 
-    return redirect(session.url);
+    return redirect(session.url, {
+      "set-cookie": `${SESSION_COOKIE}=${session.id}; Path=${CHECKOUT_PATH}; Max-Age=${OPEN_SESSION_MINUTES * 60}; HttpOnly; SameSite=Lax${origin.startsWith("https:") ? "; Secure" : ""}`,
+    });
   } catch (err) {
     console.error("Stripe session create failed:", err);
     return errorRedirect(origin, "stripe");
   }
+};
+
+export const config = {
+  path: CHECKOUT_PATH,
+  rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ["ip", "domain"] },
 };

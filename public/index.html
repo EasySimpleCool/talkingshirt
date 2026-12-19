@@ -23,10 +23,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
     />
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/gh/EasySimpleCool/talkingshirt-tokens@d2af72a/dist/index.css"
-    />
+    <link rel="stylesheet" href="/css/tokens.css" />
     <link rel="stylesheet" href="/css/main.css" />
     <link rel="stylesheet" href="/css/landing.css" />
     <script>
@@ -119,15 +116,29 @@
         input.addEventListener("blur", () => {
           if (stage.classList.contains("intro-done") && input.validity.valid) preview(true);
         });
-        // Going into editing from anywhere puts the caret at the end of the
-        // word, never a selection. preventScroll: a native focus makes the
-        // browser scroll the page to reveal the field as the keyboard opens
-        // (the header jump); this skips that reveal (iOS 15.5+).
-        const edit = () => {
+        // Going into editing puts the caret at the end of the word, never a
+        // selection, unless a mouse press on the word says where (caretAt).
+        // preventScroll: a native focus makes the browser scroll the page to
+        // reveal the field as the keyboard opens (the header jump); this
+        // skips that reveal (iOS 15.5+).
+        const edit = (at = input.value.length) => {
           input.focus({ preventScroll: true });
-          input.setSelectionRange(input.value.length, input.value.length);
+          input.setSelectionRange(at, at);
         };
-        document.querySelector(".edit-toggle")?.addEventListener("click", edit);
+        // The letter boundary nearest a click's x, measured on a canvas with
+        // the field's current font (the preview text is too small to hit by
+        // eye on touch, so only the mouse uses this). Taken before edit(), as
+        // focusing starts the zoom. shortcut: UTF-16 units, so a click inside
+        // an astral letter can land mid-pair; fix if the allowed set grows to them.
+        const caretAt = (x) => {
+          const r = input.getBoundingClientRect(), s = getComputedStyle(input), v = input.value;
+          const ctx = document.createElement("canvas").getContext("2d");
+          ctx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+          const w = Array.from({ length: v.length + 1 }, (_, i) => ctx.measureText(v.slice(0, i)).width);
+          const dx = x - r.left - (r.width - w[v.length]) / 2;
+          return w.findIndex((_, k) => k === v.length || dx < (w[k] + w[k + 1]) / 2);
+        };
+        document.querySelector(".edit-toggle")?.addEventListener("click", () => edit());
         // The clear button takes the tap without taking focus, so the keyboard stays up.
         const clear = document.querySelector(".clear-text");
         clear?.addEventListener("mousedown", (e) => e.preventDefault());
@@ -141,7 +152,8 @@
         // that part of a focused field would blur it and drop to preview, so
         // swallow it. Presses on the field itself stay native, so the caret
         // can be placed anywhere in the word. Anything unfocused goes through
-        // edit() rather than a native focus.
+        // edit() rather than a native focus; on desktop the caret goes where
+        // the mouse pressed (the hit area's ring clamps to the nearest end).
         const box = document.querySelector(".chest-text-container");
         box?.addEventListener("mousedown", (e) => {
           if (!stage.classList.contains("intro-done")) return;
@@ -150,7 +162,7 @@
             return;
           }
           e.preventDefault();
-          edit();
+          edit(desktop ? caretAt(e.clientX) : undefined);
         });
         // The label's own click would refocus the field without preventScroll.
         box?.addEventListener("click", (e) => { if (e.target !== input) e.preventDefault(); });
@@ -183,6 +195,15 @@
         input.addEventListener("keydown", (e) => {
           if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); input.blur(); }
         });
+        // A double tap on Order would open two Stripe checkouts, and the first
+        // would hold a shirt for 31 minutes. pageshow re-arms it when Back
+        // restores the page from the browser's cache.
+        let ordering = false;
+        document.querySelector(".order-form")?.addEventListener("submit", (e) => {
+          if (ordering) e.preventDefault();
+          ordering = true;
+        });
+        addEventListener("pageshow", () => { ordering = false; });
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
           stage.classList.add("intro-deleting", "intro-done");
           if (desktop) input.focus({ preventScroll: true });
@@ -302,7 +323,7 @@
     <form
       class="order-form"
       method="POST"
-      action="/.netlify/functions/create-checkout"
+      action="/api/create-checkout"
     >
       <div class="stage" data-section="md">
         <div class="tshirt-container">

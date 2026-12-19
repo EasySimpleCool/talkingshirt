@@ -78,9 +78,30 @@ const DEFAULT_TIMEZONE = "Australia/Melbourne";
 // The IANA timezone the weekly cap resets in. Defaults to Melbourne so "N Left"
 // means "left this calendar week" in local time, resetting Monday midnight.
 export function orderTimezone() {
-  const tz = Netlify.env.get("ORDER_TIMEZONE");
-  return tz && tz.trim() !== "" ? tz.trim() : DEFAULT_TIMEZONE;
+  const tz = Netlify.env.get("ORDER_TIMEZONE")?.trim();
+  if (!tz) return DEFAULT_TIMEZONE;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz;
+  } catch {
+    // A typo used to throw inside the cap check, which fails open and switched every cap off.
+    console.error(`ORDER_TIMEZONE "${tz}" is not a time zone; using ${DEFAULT_TIMEZONE}`);
+    return DEFAULT_TIMEZONE;
+  }
 }
+
+// Today in the shop's time zone, for posts dated by when they're shown:
+// `iso` for <time datetime>, `label` as dd/mm/yy to read.
+export function shopDate(now = new Date()) {
+  const timeZone = orderTimezone();
+  return {
+    iso: new Intl.DateTimeFormat("en-CA", { timeZone }).format(now),
+    label: new Intl.DateTimeFormat("en-AU", { timeZone, day: "2-digit", month: "2-digit", year: "2-digit" }).format(now),
+  };
+}
+
+// The free shipping line is the pickup option (see create-checkout).
+export const isPickup = (session) => session.shipping_cost?.amount_total === 0;
 
 // Offset (ms) between wall-clock time in `timeZone` and UTC at `date`.
 function tzOffsetMs(timeZone, date) {
@@ -181,13 +202,13 @@ export async function countOrders() {
 // ORDERS_DISABLED switch remains authoritative.
 export async function orderCapacityStatus() {
   if (ordersDisabled()) {
-    return { ordersOpen: false, remaining: 0, reason: "disabled" };
+    return { ordersOpen: false, remaining: 0 };
   }
 
   const totalCap = maxOrdersTotal();
   const weeklyCap = maxOrdersPerWeek();
   if (totalCap == null && weeklyCap == null) {
-    return { ordersOpen: true, remaining: null, reason: null };
+    return { ordersOpen: true, remaining: null };
   }
 
   let counts;
@@ -195,14 +216,12 @@ export async function orderCapacityStatus() {
     counts = await countOrders();
   } catch (err) {
     console.error("Order count failed; failing open:", err);
-    return { ordersOpen: true, remaining: null, reason: null };
+    return { ordersOpen: true, remaining: null };
   }
 
   const remTotal = totalCap != null ? totalCap - counts.total : Infinity;
   const remWeek = weeklyCap != null ? weeklyCap - counts.inWeek : Infinity;
   const remaining = Math.max(0, Math.min(remTotal, remWeek));
-  const reason =
-    remaining > 0 ? null : remTotal <= remWeek ? "total" : "week";
 
-  return { ordersOpen: remaining > 0, remaining, reason };
+  return { ordersOpen: remaining > 0, remaining };
 }

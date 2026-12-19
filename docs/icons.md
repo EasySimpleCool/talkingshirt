@@ -7,8 +7,8 @@ How icons are built, drawn and changed. The icon set is the Figma **Library** fi
 
 - **Source files:** `public/assets/images/<name>.svg`, exported from Figma, one per icon.
 - **Sprite:** `npm run icons` turns those files into one hidden `<svg>` of `<symbol>`s and writes it between the
-  `icons:start` / `icons:end` markers in `public/index.html`, `public/success.html` and
-  `.storybook/preview-body.html`. Don't edit between the markers by hand.
+  `icons:start` / `icons:end` markers in `public/index.html` and `public/success.html`.
+  Don't edit between the markers by hand.
 - **Drawing an icon:** `<svg class="icon-text__icon" aria-hidden="true"><use href="#icon-ball" /></svg>`.
   The id is `icon-` plus the file name. IconText sets the size (`--comp-nav-icon-size`) and the colour
   (`--icon-text-color`, default `--output-color-fg`).
