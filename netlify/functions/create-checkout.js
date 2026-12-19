@@ -11,10 +11,6 @@ import { sanitiseCustomText } from "./_shared/sanitise.js";
 
 const OPEN_SESSION_MINUTES = 31;
 
-// The form posts here rather than to /.netlify/functions/create-checkout:
-// Netlify rate limits only apply to a function with a custom path.
-const CHECKOUT_PATH = "/api/create-checkout";
-
 // Remembers the buyer's open checkout so a retry can release it first (below).
 const SESSION_COOKIE = "ts_checkout";
 const SESSION_COOKIE_RE = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=(cs_\\w+)`);
@@ -156,7 +152,7 @@ export default async (req) => {
     });
 
     return redirect(session.url, {
-      "set-cookie": `${SESSION_COOKIE}=${session.id}; Path=${CHECKOUT_PATH}; Max-Age=${OPEN_SESSION_MINUTES * 60}; HttpOnly; SameSite=Lax${origin.startsWith("https:") ? "; Secure" : ""}`,
+      "set-cookie": `${SESSION_COOKIE}=${session.id}; Path=${config.path}; Max-Age=${OPEN_SESSION_MINUTES * 60}; HttpOnly; SameSite=Lax${origin.startsWith("https:") ? "; Secure" : ""}`,
     });
   } catch (err) {
     console.error("Stripe session create failed:", err);
@@ -164,7 +160,11 @@ export default async (req) => {
   }
 };
 
+// The form posts to the custom path rather than /.netlify/functions/create-checkout:
+// Netlify rate limits only apply to a function with a custom path. Netlify reads this
+// config statically and silently ignores any value that isn't a literal, so `path`
+// can't be a variable (a variable here left /api/create-checkout a 404).
 export const config = {
-  path: CHECKOUT_PATH,
+  path: "/api/create-checkout",
   rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ["ip", "domain"] },
 };

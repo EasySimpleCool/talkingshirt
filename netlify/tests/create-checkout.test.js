@@ -92,4 +92,9 @@ describe("create-checkout", () => {
     expect(page).toContain(`action="${config.path}"`);
     expect(config.rateLimit.windowLimit).toBeGreaterThan(0);
   });
+
+  it("declares its path as a string literal, which is all Netlify reads from the config", () => {
+    const source = readFileSync("netlify/functions/create-checkout.js", "utf8");
+    expect(source).toMatch(/export const config = \{\s*path: "\/[^"]+",/);
+  });
 });
