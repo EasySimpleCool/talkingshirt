@@ -163,15 +163,18 @@
       const CHEST_FROM_TOP = 0.24;
 
       const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-sim-full.glb");
-      const shirt = gltf.scene.getObjectByProperty("isMesh", true);
-      shirt.material = new THREE.MeshPhysicalMaterial({
+      const shirt = gltf.scene.getObjectByName("shirt"); // the body; the "trims" node is the collar rib and the bands
+      const fabric = (extra) => new THREE.MeshPhysicalMaterial({
         color: token("--output-color-fg"),
         roughness: 0.9,
         sheen: 0.5,
         sheenRoughness: 0.5,
         sheenColor: token("--output-color-bg"),
         side: THREE.DoubleSide,
+        ...extra,
       });
+      shirt.material = fabric({ vertexColors: true }); // COLOR_0 is a grey shade multiplier: darker on the seam lines
+      gltf.scene.getObjectByName("trims").material = fabric();
       scene.add(gltf.scene);
       scene.updateMatrixWorld(true);
 

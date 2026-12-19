@@ -14,8 +14,9 @@
     <link rel="stylesheet" href="/css/tokens.css" />
     <link rel="stylesheet" href="/css/main.css" />
     <!-- Sandbox for a shirt that moves (docs/3d-shirt.md). The simulated mesh is the light
-         shirt-sim.glb proxy, and the text decal shares its vertices, so the print rides the
-         cloth. Not linked from the site; index.html is untouched. -->
+         "shirt" node of shirt-sim.glb, and the text decal shares its vertices, so the print rides the
+         cloth. The collar rib and bands ("trims") follow it unsimulated. Not linked from the site;
+         index.html is untouched. -->
     <style>
       html,
       body {
@@ -114,6 +115,7 @@
       import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
       import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
       import { createCloth } from "/js/cloth.js";
+      import { createTrims } from "/js/trims.js";
 
       const canvas = document.querySelector("canvas");
       const input = document.querySelector("input[type=text]");
@@ -151,7 +153,8 @@
 
       // The shirt, in metres (see docs/3d-shirt.md): ~0.79 wide and tall, hem at y = 0, front facing +Z.
       const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-sim.glb");
-      const shirt = gltf.scene.getObjectByProperty("isMesh", true);
+      const shirt = gltf.scene.getObjectByName("shirt");
+      const trims = gltf.scene.getObjectByName("trims");
       const geo = shirt.geometry;
       const pos = geo.attributes.position;
       pos.setUsage(THREE.DynamicDrawUsage);
@@ -159,15 +162,24 @@
       const rest = Float32Array.from(pos.array);
       const n = rest.length / 3;
       shirt.frustumCulled = false; // its bounds change every frame
-      shirt.material = new THREE.MeshPhysicalMaterial({
+      const fabric = (extra) => new THREE.MeshPhysicalMaterial({
         color: token("--output-color-fg"),
         roughness: 0.9,
         sheen: 0.5,
         sheenRoughness: 0.5,
         sheenColor: token("--output-color-bg"),
         side: THREE.DoubleSide,
+        ...extra,
       });
-      scene.add(shirt);
+      shirt.material = fabric({ vertexColors: true }); // COLOR_0 is a grey shade multiplier (1 on cloth, darker on seam lines), not a colour
+      trims.material = fabric(); // the same fabric as the body; a separate material so it can diverge later
+      scene.add(shirt, trims);
+
+      // The collar rib and the hem and sleeve bands are not simulated: each of their vertices is bound to a
+      // triangle of the shirt (see js/trims.js), so they are rebuilt from the cloth every frame.
+      const tGeo = trims.geometry;
+      tGeo.attributes.position.setUsage(THREE.DynamicDrawUsage);
+      trims.frustumCulled = false; // its bounds change every frame
 
       let top = -Infinity, bottom = Infinity, halfW = 0;
       for (let i = 0; i < n; i++) {
@@ -189,6 +201,8 @@
         return t < 0.06 ? 0 : Math.max(0.04, smooth(0.3, 1, t), smooth(0.55, 1, side));
       });
       const cloth = createCloth(rest, geo.index.array, soft, {}, pos.array); // simulates in place
+      const { _bind_tri, _bind_bary, _bind_off } = tGeo.attributes; // GLTFLoader lower-cases custom attribute names
+      const follow = createTrims(pos.array, geo.index.array, _bind_tri.array, _bind_bary.array, _bind_off.array, tGeo.attributes.position.array);
 
       // The text: a canvas texture on the chest triangles. The decal geometry reuses the shirt's own
       // position and normal attributes (only its index and UVs are its own), so as the cloth moves
@@ -340,10 +354,13 @@
         simSum += performance.now() - t0;
         pos.needsUpdate = true;
         geo.computeVertexNormals();
+        follow.update();
+        tGeo.attributes.position.needsUpdate = true;
+        tGeo.computeVertexNormals();
         renderer.render(scene, camera);
         frames++;
         if (now - last >= 1000) {
-          info.textContent = `${frames} fps · cloth ${(simSum / frames).toFixed(1)} ms · ${geo.index.count / 3} tris`;
+          info.textContent = `${frames} fps · cloth ${(simSum / frames).toFixed(1)} ms · ${geo.index.count / 3} tris + ${tGeo.index.count / 3} trim`;
           frames = 0; simSum = 0; last = now;
         }
       });

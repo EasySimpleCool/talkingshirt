@@ -11,7 +11,9 @@ const SOFT_FEEL = { attachSoft: 3e-3, damping: 8, bend: 1e-3, gravity: 2 }; // F
 
 for (const path of models) {
   const doc = await io.read(path);
-  const prim = doc.getRoot().listMeshes()[0].listPrimitives()[0];
+  // the simulated mesh is the node named "shirt" (the file also holds "trims", which ride on it)
+  const shirtNode = doc.getRoot().listNodes().find((n) => n.getName() === 'shirt') ?? doc.getRoot().listNodes().find((n) => n.getMesh());
+  const prim = shirtNode.getMesh().listPrimitives()[0];
   const rest = Float32Array.from(prim.getAttribute('POSITION').getArray());
   const index = Uint32Array.from(prim.getIndices().getArray());
   const n = rest.length / 3;
