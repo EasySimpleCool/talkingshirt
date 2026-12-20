@@ -60,10 +60,14 @@ export function createShirtView(canvas, frame) {
 
   const scene = new THREE.Scene();
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.5; // dim, so a black tee stays black
-  const key = new THREE.DirectionalLight(0xffffff, 1.5);
-  key.position.set(-1, 1.5, 2);
-  scene.add(key);
+  // Soft studio (chosen from rendered presets): a broad key from the upper front-left, a weak fill from
+  // the right so that side doesn't fall to a flat black, and a dim room so a black tee stays black.
+  scene.environmentIntensity = 0.65;
+  const key = new THREE.DirectionalLight(0xffffff, 1.3);
+  key.position.set(-1.4, 1.6, 2);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.5);
+  fill.position.set(1.6, 0.4, 2);
+  scene.add(key, fill);
 
   const camera = new THREE.PerspectiveCamera(25, 1, 0.05, 20);
 

@@ -142,7 +142,7 @@ export function token(name) {
 // so assigning normalMap here adds detail rather than overwriting CLO's (rib for the collar, jersey else).
 export function dressShirt(material) {
   material.color.set(token(TOKENS.body));
-  Object.assign(material, { sheen: 0.5, sheenRoughness: 0.5 });
+  Object.assign(material, { sheen: 0.2, sheenRoughness: 0.5 }); // a light sheen, chosen with the soft-studio lights (order-shirt.js)
   material.sheenColor.set(token(TOKENS.sheen));
   material.normalMap = knitNormal(/collar/i.test(material.name) ? KNIT.collar : KNIT.body);
   material.normalScale.set(NORMAL_SCALE, NORMAL_SCALE);

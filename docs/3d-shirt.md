@@ -55,7 +55,7 @@ A tile has about 18 stitch columns, so on the shirt a column is 1 mm: about 4 px
 
 They are in `talkingshirt-tokens` and pinned in `public/css/tokens.css`. There is no fallback: if a token is missing, the page says which one and stops. Never edit `tokens.css` by hand; add tokens in the tokens repo and re-pin it (README, Tokens).
 
-Black needs the sheen. On its own, a pure black material renders as a flat silhouette: with no colour for the light to scatter, only the sheen shows the folds, the collar rib and the seams. The strength is `sheen: 0.5, sheenRoughness: 0.5` in `dressShirt`. A brighter environment turns the shirt grey. The print's ink is the `--output-color-bg` token.
+Black needs some sheen. On its own, a pure black material renders as a flat silhouette: with no colour for the light to scatter, only the sheen shows the folds, the collar rib and the seams. The strength is `sheen: 0.2, sheenRoughness: 0.5` in `dressShirt` (Quincey's pick, 2026-12-21: a deep black; 0.5 shows more shape but reads charcoal). The lights are a soft studio set in `order-shirt.js`: a key from the upper front-left (1.3), a weak fill from the right (0.5) and a dim room (`environmentIntensity` 0.65). The print's ink is the `--output-color-bg` token.
 
 ## Where the model came from
 

@@ -18,14 +18,14 @@ Everything in the plan's "Done" list. The 2026-12-21 polish pass, in short:
 - The knit's zigzag/camouflage patches are gone. The real cause was the smoothing sliding vertices
   sideways and distorting the UVs; it now moves them only along their normals. The knit's mip levels are
   also built by hand so it fades out instead of aliasing.
+- The look is Quincey's pick: soft-studio lights, sheen 0.2, 18 mm knit.
 - The word is ink (knit shows through it), three.js is minified and loaded in the background, V7 is
   `shirt.glb`, the no-WebGL fallback is readable again.
 
 ## What's next
 
-1. **Lighting + fabric look**: Quincey picks from rendered presets; bake the winner.
-2. **Real-phone pass**: keyboard with the new canvas, zoom smoothness at 3x, how the knit and ink read.
-3. Delete the stray untracked files (`shirt-V3.glb`, `shirt-V5.glb`, `_incoming/`).
+1. **Real-phone pass**: keyboard with the new canvas, zoom smoothness at 3x, how the knit and ink read.
+2. Delete the stray untracked files (`shirt-V3.glb`, `shirt-V5.glb`, `_incoming/`).
 
 ## Decisions, and why
 

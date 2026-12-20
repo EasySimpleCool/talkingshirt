@@ -17,6 +17,7 @@ A WebGL 3D shirt that is the star of the ordering page. The typed word is printe
 - **Speed.** The page loads a minified three.js (`public/js/vendor/three-min/`, built from the untouched `vendor/three/` by `npm run three:min`; `npm test` checks it is current): page JS 2.36 MB → 0.89 MB before compression. `index.html` imports the shirt code dynamically with `modulepreload` + a GLB `preload`, so the intro typewriter starts at once instead of waiting for three.js.
 - **One shirt file.** The V7 export is now `shirt.glb` (the file the page loads and the tests check). V4 and V6 removed from the repo.
 - **Fallback fixed.** With no WebGL the plain input was white on the white page (since the PNG went); it now takes the page's text colour.
+- **Look chosen** (Quincey, from rendered presets): soft-studio lights (key 1.3 upper front-left, fill 0.5 from the right, environment 0.65), `sheen` 0.2, knit tile stays 18 mm.
 - Dead code removed: the `?tune` hooks (`tuneKnit`, `setOptions`, `resettle`, `setCursorLight`), `onError` (the page uses `ready` rejecting).
 
 **Earlier (2026-12-20)**
@@ -41,11 +42,10 @@ A WebGL 3D shirt that is the star of the ordering page. The typed word is printe
 
 ## Next, in order
 
-1. **Lighting + fabric look** (in progress, needs Quincey's eye): pick from rendered presets (soft studio / rim-lit / top-down), and the knit's size and strength now that it draws cleanly. Bake the choice into `order-shirt.js` / `tshirt-look.js`.
-2. **Real-phone pass** (headless can't judge it): the keyboard opening and closing with the viewport-sized canvas, zoom smoothness and frame rate at 3x, how the knit and ink read, the mobile footer slide.
-3. **Delete the stray local files** (untracked, not in git): `public/assets/models/shirt-V3.glb` (8 MB CLO Thick reference), `shirt-V5.glb` (abandoned export), `_incoming/shirt-V3-thick.glb` (a duplicate of V3).
-4. **KTX2** when real textures ship: UASTC for normal maps, ETC1S only for colour. Vendor `KTX2Loader` + transcoder from `three@0.187.0`.
-5. **Bundle** if load time still matters: one tree-shaken file instead of 13 requests (0.89 MB today).
+1. **Real-phone pass** (headless can't judge it): the keyboard opening and closing with the viewport-sized canvas, zoom smoothness and frame rate at 3x, how the knit and ink read, the mobile footer slide.
+2. **Delete the stray local files** (untracked, not in git): `public/assets/models/shirt-V3.glb` (8 MB CLO Thick reference), `shirt-V5.glb` (abandoned export), `_incoming/shirt-V3-thick.glb` (a duplicate of V3).
+3. **KTX2** when real textures ship: UASTC for normal maps, ETC1S only for colour. Vendor `KTX2Loader` + transcoder from `three@0.187.0`.
+4. **Bundle** if load time still matters: one tree-shaken file instead of 13 requests (0.89 MB today).
 
 ## Superseded ideas (don't revive without asking Quincey)
 
