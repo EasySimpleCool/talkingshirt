@@ -151,6 +151,15 @@
           view.setText(input.value, editing ? input.selectionStart : null, label());
         };
         document.addEventListener("selectionchange", () => { if (document.activeElement === input) syncShirt(); });
+        // The shirt shows one caret, never a selection. Collapse any range (double-click, Ctrl+A,
+        // shift+arrows, drag) back to a caret so the drawn caret stays valid and the field can't reveal itself.
+        input.addEventListener("select", () => {
+          if (input.selectionStart !== input.selectionEnd) {
+            const end = input.selectionEnd;
+            input.setSelectionRange(end, end);
+            syncShirt();
+          }
+        });
 
         // Swaps the text only while it's faded out, so the field's
         // shrink-wrapped width can't visibly jump.
@@ -267,12 +276,12 @@
         input.addEventListener("input", showCount);
         input.addEventListener("input", syncShirt); // redraw the word on the shirt after the filter
         showCount();
-        // Desktop: the count and clear button sit 24px off the text (see
-        // landing.css), so the CSS needs the text's height.
-        if (desktop) new ResizeObserver(() => stage.style.setProperty("--chest-text-height", `${input.offsetHeight}px`)).observe(input);
+        // Both desktop and mobile position the count/clear 24px off the text (see landing.css), so both need its height.
+        new ResizeObserver(() => stage.style.setProperty("--chest-text-height", `${input.offsetHeight}px`)).observe(input);
         // Enter / mobile "Done" blurs the field (see the blur handler above); ordering is the Order button's job.
         input.addEventListener("keydown", (e) => {
           if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); input.blur(); }
+          if ((e.ctrlKey || e.metaKey) && (e.key === "a" || e.key === "A")) e.preventDefault(); // no select-all (one caret only)
         });
         // A double tap on Order would open two Stripe checkouts, and the first
         // would hold a shirt for 31 minutes. pageshow re-arms it when Back
@@ -435,6 +444,7 @@
                 autocomplete="off"
                 autocapitalize="off"
                 spellcheck="false"
+                tabindex="-1"
               />
             </label>
           </div>

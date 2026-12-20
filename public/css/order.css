@@ -26,6 +26,17 @@
   display: none;
 }
 
+/* Pin the footer to the viewport bottom, mirroring the fixed header at the top. In the flex flow it rode
+   up the column on mobile as the keyboard closed and the body reserved its space (padding-bottom), so it
+   appeared to drop in from above; pinned, it just slides straight up from below. order.html only —
+   index.html keeps its in-flow footer (landing.css). */
+.footer-slider {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
 /* The drawn word takes over at intro-done, so the real input's own text, caret and placeholder go
    invisible. Skipped under .no-webgl, where the PNG + visible input are the fallback. */
 .stage.intro-done:not(.no-webgl) .chest-text {

@@ -331,8 +331,10 @@ body:has(.stage.is-zoomed-out) {
     visibility 0s linear var(--output-motion-duration-fast);
 }
 
+/* Count sits 24px above the typed word (desktop and mobile alike); --chest-text-height is the text's
+   height, set by the inline script. */
 .char-count {
-  top: var(--output-number-static-24);
+  bottom: calc(50% + var(--chest-text-height, 0px) / 2 + var(--output-number-static-24));
   color: var(--output-color-bg-alt);
   white-space: nowrap;
   pointer-events: none;
@@ -359,26 +361,14 @@ body:has(.stage.is-zoomed-out) {
 
 .clear-text {
   --icon-text-color: var(--output-color-bg-alt);
+  /* Clear sits 24px below the typed word (desktop and mobile alike); the pencil keeps the stage-edge
+     bottom above, since it belongs to preview, not edit. */
+  bottom: auto;
+  top: calc(50% + var(--chest-text-height, 0px) / 2 + var(--output-number-static-24));
 }
 
 .edit-toggle {
   --icon-text-color: var(--output-color-fg-alt);
-}
-
-/* Desktop (same test as the print box sizing): the count and clear button
-   sit 24px off the typed text instead of at the stage edges. While editing
-   the text is on the stage's vertical centre; --chest-text-height is its
-   height, set by the inline script. */
-@media (hover: hover) and (pointer: fine) {
-  .char-count {
-    top: auto;
-    bottom: calc(50% + var(--chest-text-height, 0px) / 2 + var(--output-number-static-24));
-  }
-
-  .clear-text {
-    bottom: auto;
-    top: calc(50% + var(--chest-text-height, 0px) / 2 + var(--output-number-static-24));
-  }
 }
 
 .stage.intro-done:not(.is-zoomed-out):has(.chest-text:focus) .char-count,

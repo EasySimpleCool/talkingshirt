@@ -26,6 +26,14 @@ The ordering page's flat PNG shirt becomes a WebGL 3D shirt that is the star of 
   snaps the count/clear out instantly (no lingering) while the pencil still fades in after the zoom. The
   About slide moves the footer in lockstep with the stage: the preview drawer moved to the `translate`
   property (base, with the header), freeing `transform` for the About slide at slow (with the stage).
+- order.html input + chrome polish (2026-12-20): the chest input can't be range-selected (a `select`
+  handler collapses any range to a caret; Ctrl/Cmd+A blocked) so the drawn caret never breaks, and it's
+  out of the tab order (`tabindex="-1"`). Count + clear sit 24px off the word on mobile too, not the stage
+  edges (the `--chest-text-height` ResizeObserver now runs on both; the desktop-only `@media` block is
+  gone). Footer pinned `position: fixed` bottom in `order.css` (mirrors the fixed header) so it slides
+  straight up from below instead of riding up the flex column as the keyboard closes — **mobile slide needs
+  a real-phone check** (visual-viewport pinning, per docs/mobile-keyboard-bugs.md); `index.html` footer
+  untouched.
 - Knit tiled in code: `dressShirt()` assigns a tiling normal map per material — jersey on the body, rib
   on the collar (`public/assets/models/textures/`), `RepeatWrapping`. `dressShirtScene()` measures the
   shirt's real metres-per-UV and sizes the tile to `TILE_*_MM`, so it survives a re-export at a different
