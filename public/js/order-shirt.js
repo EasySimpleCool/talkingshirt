@@ -1,10 +1,10 @@
 // The 3D shirt for the ordering page (docs/3d-shirt.md): a front-facing shirt with the typed word and a
 // caret drawn on the chest. The real <input> stays the keyboard/caret source of truth and is invisible
-// (landing.css); this only draws what the shirt shows. Loads the shirt GLB, dresses it from
-// tokens, print on the chest) minus OrbitControls, framed so the print lands where the flat PNG's chest
-// guide did. A very subtle cloth settle runs on load (the same solver as cloth.html) so the shirt drapes
-// into place instead of sitting frozen; once it settles the loop stops and rendering is on demand again
-// (a still shirt costs nothing between keystrokes).
+// (landing.css); this only draws what the shirt shows. Loads the shirt GLB, smooths and thickens it,
+// dresses it from the tokens and prints the word on the chest, framed so the print lands on the input.
+// A very subtle cloth settle runs on load so the shirt drapes into place instead of sitting frozen; once
+// it settles the loop stops and rendering is on demand again (a still shirt costs nothing between
+// keystrokes).
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -28,9 +28,9 @@ const PRINT_FRACTION = 0.22;
 // where the render is scaled down to fit. Tuning constant: raise for a crisper shirt on 4K+ monitors.
 const PIXEL_BUDGET = 6e6;
 const FOLLOW_STILL = 10; // frames the shirt's frame must hold still before the follow loop stops
-// Very subtle cloth: barely any gravity, heavily damped, so the shirt relaxes into a soft drape and then
-// stops. Tunable live via order.html's ?tune panel (physics group); bake the chosen values here.
-const CLOTH = { gravity: 0.3, damping: 20, attachSoft: 8e-4, bend: 5e-3 }; // very gentle: near-zero gravity + tight attach so the sides can't buckle
+// Very subtle cloth: barely any gravity, heavily damped, with a tight attach so the sides can't buckle.
+// The shirt relaxes into a soft drape and then stops.
+const CLOTH = { gravity: 0.3, damping: 20, attachSoft: 8e-4, bend: 5e-3 };
 const SMOOTH_ITER = 5; // Taubin smoothing passes to soften the CLO drape (shirt-shell.js)
 const SETTLE_EPS = 3e-4; // max per-frame vertex move (m) under which the shirt counts as at rest
 const SETTLE_MAX_FRAMES = 300; // hard stop, so the loop always ends even if the cloth keeps jittering
@@ -45,15 +45,14 @@ const THICKNESS = 0.002, RIM_SEGMENTS = 6; // CLO "Thick" in code: 2 mm inner la
 // Draws the shirt in `canvas`, a viewport-sized layer behind the page's shirt box. `frame` is the element
 // whose square box says where the whole shirt sits (CSS moves and scales it: the zoom, the intro rise);
 // the canvas draws just its own window of that square at the screen's resolution, and redraws every frame
-// the square moves. Returns { ready, setText, requestRender }. `onError` is called if WebGL isn't
-// available or the model fails, so the page can fall back to the plain input.
-export function createShirtView(canvas, { frame, onError } = {}) {
+// the square moves. Returns { ready, setText }. `ready` rejects if WebGL isn't available or the model
+// fails, so the page can fall back to the plain input.
+export function createShirtView(canvas, frame) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch (e) {
-    onError?.(e);
-    return { ready: Promise.reject(e), setText() {}, requestRender() {}, setOptions() {}, resettle() {}, setCursorLight() {} };
+    return { ready: Promise.reject(e), setText() {} };
   }
   renderer.toneMapping = THREE.NeutralToneMapping; // pixelRatio stays 1; syncView() folds DPR into the buffer size
   canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
@@ -188,11 +187,11 @@ export function createShirtView(canvas, { frame, onError } = {}) {
   };
 
   const ready = (async () => {
-    const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V7.glb"); // V7: clean 4-loop 18mm export, 5,384 solver points (under the 6k cloth cap)
+    const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt.glb");
     gltf.scene.updateMatrixWorld(true);
 
     // One render mesh from the pattern pieces, with the doubled seams joined into the mesh the solver
-    // simulates (same pipeline as cloth.html). The grouped merge keeps body + collar as separate materials.
+    // simulates. The grouped merge keeps body + collar as separate materials.
     const pieces = [];
     gltf.scene.traverse((o) => { if (o.isMesh) pieces.push(o); });
     geo = mergeGeometries(pieces.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld)), true);
@@ -216,7 +215,7 @@ export function createShirtView(canvas, { frame, onError } = {}) {
     scene.add(thick.group);
 
     // Softness: collar/shoulders pinned, the chest (where the print sits) near-rigid so the word doesn't
-    // drift, hem/sleeves loose. Same weighting as cloth.html.
+    // drift, hem/sleeves loose.
     let top = -Infinity, bottom = Infinity, halfW = 0;
     const count = rest.length / 3;
     for (let i = 0; i < count; i++) {
@@ -235,7 +234,7 @@ export function createShirtView(canvas, { frame, onError } = {}) {
 
     // The print: a chest-triangle patch that reuses the (moving) render mesh's position + normal, so the
     // word rides the cloth. UVs are a flat projection of the rest pose; the text canvas is clear at its
-    // edges, so the ragged triangle border never shows. (Same approach as cloth.html.)
+    // edges, so the ragged triangle border never shows.
     chestY = top - CHEST_FROM_TOP * H;
     const PRINT_H = PRINT_W * cv.height / cv.width;
     const MARGIN = 0.04;
@@ -289,12 +288,7 @@ export function createShirtView(canvas, { frame, onError } = {}) {
     settle(); // relax into the drape; the intro covers it, and it stops once at rest
     await document.fonts.load("700 64px Inter").catch(() => {});
     draw();
-  })().catch((e) => { onError?.(e); throw e; });
+  })();
 
-  return {
-    ready, setText, requestRender,
-    setOptions: (o) => cloth?.setOptions(o),
-    resettle: () => settle(),
-    setCursorLight: (i) => { cursorLight.intensity = i; requestRender(); },
-  };
+  return { ready, setText };
 }

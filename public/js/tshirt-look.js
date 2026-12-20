@@ -21,7 +21,7 @@ const KNIT = {
   body: "/assets/models/textures/jersey-knit-normal-11mm.png", // jersey, for the Body material
   collar: "/assets/models/textures/rib-knit-normal-11mm.png", // rib, for the Collar material
 };
-const TILE_W_MM = 18, TILE_H_MM = 18; // tile size on the shirt (chosen on a real screen; coarser than real so it doesn't shimmer)
+const TILE_W_MM = 18, TILE_H_MM = 18; // tile size on the shirt (chosen on a real screen; coarser than the real 11 mm)
 const NORMAL_SCALE = 1; // the map's true relief — more reads as noise on matte black
 // The smaller copies of the tile the GPU reads when the knit is small on screen (mip levels) are built
 // here, not by the GPU. A tile has about 18 stitch columns with sharp-edged stitches; the GPU's plain
@@ -99,8 +99,8 @@ function knitNormal(url) {
   return (knitTiles[url] = tex);
 }
 
-// Resolves once every knit tile dressShirt has requested has loaded (or failed). On-demand pages await
-// this before the first render so the knit is there at the reveal; animated pages don't need it.
+// Resolves once every knit tile dressShirt has requested has loaded (or failed). The page awaits this
+// before the first render so the knit is there at the reveal.
 export function knitLoaded() {
   return Promise.all(knitLoads);
 }
@@ -162,19 +162,7 @@ export function dressShirtScene(root) {
       seen.add(m);
       dressShirt(m);
       const mm = mmPerUV(o);
-      if (m.normalMap && mm) { m.normalMap.repeat.set(mm / TILE_W_MM, mm / TILE_H_MM); _knit.push({ m, mm }); }
+      if (m.normalMap && mm) m.normalMap.repeat.set(mm / TILE_W_MM, mm / TILE_H_MM);
     }
   });
-}
-
-// TEMP (live tuner on order.html): re-scale the knit tile (mm/tile), relief and sharpness on the fly, so
-// the right values can be found on a real GPU. Remove this and bake the chosen values into the constants.
-const _knit = [];
-export function tuneKnit({ tileMM, normalScale, anisotropy }) {
-  for (const { m, mm } of _knit) {
-    if (tileMM) m.normalMap.repeat.set(mm / tileMM, mm / tileMM);
-    if (normalScale != null) m.normalScale.set(normalScale, normalScale);
-    if (anisotropy != null) { m.normalMap.anisotropy = anisotropy; m.normalMap.needsUpdate = true; }
-    m.needsUpdate = true;
-  }
 }

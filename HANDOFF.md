@@ -1,100 +1,65 @@
 # Handoff — the 3D shirt
 
-_Resume-here snapshot for the next session (you on another machine, or a fresh Claude). The living,
-detailed plan is **`docs/3d-shirt-plan.md`** — read that too; CLAUDE.md gates all 3D-shirt work on it.
-Last updated 2026-12-20._
+_Resume-here snapshot. The living plan is **`docs/3d-shirt-plan.md`** (CLAUDE.md gates all 3D-shirt work on
+it) and how the shirt works is **`docs/3d-shirt.md`**. Last updated 2026-12-21._
 
 ## The goal
 
-The ordering page's flat PNG tee becomes a **WebGL 3D shirt that is the hero of the page**. You type a
-word; it's printed on the chest; the shirt zooms between a focused **edit** state and a framed **preview**
-state. The shirt should look like a clean, slightly-thick matte black tee (CLO's "Thick" look) — **not** a
-buckling cloth sim. **Promoted (2026-12-20): `index.html` IS the live 3D page** — the PNG and the
-`order.html` / `cloth.html` / `3d.html` sandboxes have been removed, `order.css` folded into `landing.css`.
-Longer arc: KTX2 textures, minify three.js.
+The ordering page's hero is a **WebGL 3D shirt**: you type a word, it's printed on the chest, and the shirt
+zooms between a focused **edit** state and a framed **preview** state. It should look like a clean,
+slightly thick, matte black tee, **not** a buckling cloth sim. `index.html` is the live 3D page.
 
-## What's done (committed + on `origin/main`, through `3201b60`)
+## What's done
 
-- **The shirt asset is `shirt-V7.glb`** — the CLO export at 18 mm particle distance: 5,384 solver points,
-  4 open loops, 0 non-manifold, 316 KB. Clean, light, **under the 6k cloth cap**. All three pages load it.
-  `shirt.glb` (the older 18 mm export) stays only as the export-contract reference the tests run against.
-- **Thickness in code** (`public/js/shirt-shell.js` three-free maths + `public/js/shirt-thickness.js`
-  three wrapper): welds, builds an inner layer pushed in 2 mm along the smooth normals, and a half-round
-  rim closing the 4 open edges — matches CLO's "Thick" export so we keep shipping Thin. Used on all three
-  pages; rebuilt each frame where the cloth moves. Verified against `shirt-V3.glb` (the CLO Thick reference).
-- **Smoothing kills the folds** (`smoothShirt` in `shirt-shell.js`): Taubin (λ/μ, shrink-free) smoothing of
-  the welded mesh, run after the merge on every page. Softens the CLO drape's baked folds.
-- **No more armpit scrunch**: the buckle was the cloth settle sagging the loose sides under gravity. The
-  settle is now very gentle (`CLOTH` gravity 0.3) and the soft map **pins the sides** (no side-looseness
-  term), so it can't buckle.
-- **Subtle cloth settle** on `order.html` (`order-shirt.js`): the same solver as `cloth.html`; settles on
-  load then stops (settle-and-rest), rendering goes back on-demand. The print rides the cloth via a
-  live-attribute decal.
-- **Knit normal in code** (`public/js/tshirt-look.js`): per-material tiling normal (jersey/rib), repeat
-  sized from the shirt's measured metres-per-UV. Baked: tile 18 mm, `NORMAL_SCALE` 1, anisotropy 1.
-- **Cursor light** (desktop, `order-shirt.js`): a soft point light that follows the cursor; intensity 0.6,
-  1 m standoff. Off on touch.
-- **order.html interaction polish**: the invisible chest `<input>` can't be range-selected (collapses to a
-  caret; Ctrl/Cmd+A blocked) and is out of the tab order (`tabindex="-1"`); count + clear sit 24 px off the
-  word on mobile too; the footer is `position: fixed` (order.css only) so it slides up from below.
-- **`?tune` panels**: `order.html?tune` (knit + physics + cursor light) and `cloth.html` (always on) have
-  live sliders — temporary dev scaffolding, remove before promotion.
-- Tests: `npm test` green (54), including `scripts/shirt-shell.test.js` (watertight shell, inner at
-  thickness, Taubin doesn't deflate).
+Everything in the plan's "Done" list. The 2026-12-21 polish pass, in short:
+
+- The shirt is drawn at the screen's real resolution on every frame (viewport-sized canvas + camera view
+  offset), instead of one ≤2048 px picture stretched by the zoom.
+- The knit's zigzag/camouflage patches are gone. The real cause was the smoothing sliding vertices
+  sideways and distorting the UVs; it now moves them only along their normals. The knit's mip levels are
+  also built by hand so it fades out instead of aliasing.
+- The word is ink (knit shows through it), three.js is minified and loaded in the background, V7 is
+  `shirt.glb`, the no-WebGL fallback is readable again.
 
 ## What's next
 
-1. **Real-phone pass** (headless can't judge any of this): cloth-settle feel + perf, the mobile footer
-   slide direction (visual-viewport pinning, see `docs/mobile-keyboard-bugs.md`), knit scale, cursor light.
-2. **Knit level**: on the now-smooth surface the knit's grid is the most visible texture. Kept at the
-   user's request; drop `NORMAL_SCALE` (tshirt-look.js) toward 0.3–0 if it reads as noise.
-3. **KTX2 / texture compression** (plan step) when real textures ship.
-4. **Prune unused GLBs**: `shirt-V4.glb` (committed, unused) and the untracked `shirt-V3.glb` (8 MB
-   reference, "don't ship"), `shirt-V5.glb` (20 open loops, abandoned), `shirt-V6.glb` (12k, superseded).
-   Keep only `shirt.glb` + `shirt-V7.glb`.
-5. **Minify + lazy-load three.js** — the live landing page now ships it unminified (~400 KB+). The plan's
-   biggest open perf item.
-
-**Done since this file was first written:** promotion (`index.html` is the 3D page; PNG + 3 sandboxes +
-`order.css` removed; `?tune` tuner dropped from the live page).
+1. **Lighting + fabric look**: Quincey picks from rendered presets; bake the winner.
+2. **Real-phone pass**: keyboard with the new canvas, zoom smoothness at 3x, how the knit and ink read.
+3. Delete the stray untracked files (`shirt-V3.glb`, `shirt-V5.glb`, `_incoming/`).
 
 ## Decisions, and why
 
-- **V7 (18 mm, 5,384 pts) is the shirt.** Earlier trials: V4 (70 k, too heavy for cloth), V6 (12 k, clean
-  but over the cap), V5 (20 open loops — seams not welding, abandoned). V7 is clean **and** under the cap.
-- **Thickness in code, not CLO's Thick export.** Thick closes the open loops and doubles the vertices,
-  which breaks the cloth sim and bloats the file. So always export **Thin** and rebuild the Thick look.
-- **Taubin, not plain Laplacian, for smoothing** — repeated Laplacian shrinks the mesh; Taubin is
-  shrink-free (confirmed by a unit test and the literature).
-- **The settle was the scrunch.** Diagnosed by rendering raw vs settled: gravity sagging the loose
-  sides/sleeves made the armpit buckle. Fix = gentle gravity + pin the sides. Realism was dropped in favour
-  of a clean mockup — the user had been fighting the buckling all day.
-- **Knit kept despite the grid** — the user's call; it's a one-number dial if they change their mind.
-- **Footer pinned in `order.css` only** — `index.html` must stay untouched (CLAUDE.md), and it shares
-  `landing.css`, so the fix is scoped to the page that needs it.
-- **`shirt.glb` stays as the contract reference** — the export test (`scripts/clo-shirt.test.js`) runs on
-  it; the pages load V7.
+- **Viewport canvas, not a scaled square.** A square the size of the zoomed shirt can't be rendered at
+  full resolution (3600+ px); drawing only the visible window can. CSS still owns the motion: the empty
+  `.tshirt-frame` is animated, the canvas follows it.
+- **Normal-only smoothing.** Plain Taubin doesn't shrink the mesh but still slides vertices across the
+  surface, which wrecks any tiled texture. Measured, then fixed.
+- **Hand-built mips for the knit.** A 1 mm stitch column is ~4 px on a 1080p desktop, right where GPU
+  mipmaps alias. On such screens the knit is faint by design; it can't be both 1 mm and clearly drawn.
+- **Minified three.js as a generated copy** (`vendor/three-min/`), because three 0.187.0 ships no minified
+  build and `vendor/three/` must stay untouched. `npm test` guards against it going stale.
+- **Thickness in code, export Thin**; **V7 (18 mm, 5,384 points)**; **gentle settle with pinned sides**;
+  **6,000-point cap stays**: see the plan.
 
 ## Files that matter
 
 | File | Role |
 |------|------|
-| `docs/3d-shirt-plan.md` | **The living plan / single source of truth.** Read first. |
-| `public/index.html` | The live page: importmap, keyboard pin, intro + ready-gate, the hidden `<input>` driving `createShirtView`. |
-| `public/js/order-shirt.js` | The shirt view: load V7, smooth, merge, dress, thicken, cloth settle-and-rest, live-attribute decal, cursor light, zoom buffer. `createShirtView(canvas,{onError})`. |
-| `public/js/shirt-shell.js` | Three-free geometry maths: `smoothShirt()` (Taubin) + `buildShell()` (inner layer + rim). Unit-tested. |
-| `public/js/shirt-thickness.js` | Three wrapper over `shirt-shell`: `thickenShirt(outerMesh,opts)` → `{ group, update }`. |
-| `public/js/tshirt-look.js` | `token()`, `dressShirtScene()`, knit tiling (`tuneKnit`, `knitLoaded`), `NORMAL_SCALE`. |
-| `public/js/cloth.js` | The XPBD cloth solver (`createCloth`). Plain JS, shared. |
-| `public/js/clo-shirt.js` | `joinSeams`, `syncRender`, `openLoops`, `seamProblems`. Plain JS, shared. |
-| `public/css/landing.css` | All the page CSS now: zoom, edit/preview transition, canvas intro, invisible-input selection fix, count/clear/pencil, header/footer drawers (footer pinned fixed), About slide. (`order.css` was folded in here.) |
-| `public/assets/models/shirt-V7.glb` | The live shirt. `shirt.glb` = contract reference; V3/V4/V5/V6 are superseded (prune). |
-| `scripts/clo-shirt.test.js`, `scripts/shirt-shell.test.js` | The export contract + the shell/smoothing maths. |
-| `.claude/CLAUDE.md` | Design-system rules + the canvas-interaction exception; gates 3D work on the plan doc. |
+| `docs/3d-shirt-plan.md` | **The living plan.** Read first. |
+| `docs/3d-shirt.md` | How the shirt works, the CLO export steps, the tuning constants. |
+| `public/index.html` | The page: importmap, preloads, keyboard pin, intro + ready-gate, the hidden `<input>` driving the view. |
+| `public/js/order-shirt.js` | The shirt view: `createShirtView(canvas, frame)` → `{ ready, setText }`. |
+| `public/js/order-text.js` | Pure helpers: `caretX`, `viewOffset`. |
+| `public/js/shirt-shell.js`, `shirt-thickness.js` | `smoothShirt` (normal-only Taubin), `buildShell` / `thickenShirt`. |
+| `public/js/tshirt-look.js` | Tokens → colour and sheen; the tiled knit and `knitMips`. |
+| `public/js/cloth.js`, `clo-shirt.js` | The XPBD solver; seam joining and export checks. |
+| `public/css/landing.css` | All the page CSS: `.tshirt-frame` (zoom, rise), `.tshirt-canvas` (layer), chrome, drawers. |
+| `public/js/vendor/three/`, `three-min/` | Untouched three.js, and the minified copy the page loads (`npm run three:min`). |
+| `public/assets/models/shirt.glb` | The shirt (the V7 export). |
 
 ## Run & verify
 
-- Dev: `npm run dev` → open the printed `127.0.0.1:<port>/` (index is the 3D page).
-- Tests: `npm test`.
-- Headless screenshots via the installed Playwright (chromium) — but **feel, phone perf, keyboard and the
-  cloth settle must be checked on a real phone**; the container's software renderer can't judge them.
+- `npm run dev` → open the printed `127.0.0.1:<port>/`.
+- `npm test` (from a `C:\…` path on Windows, capital drive letter).
+- Headless Playwright can check loading, alignment and still frames. **Feel, phone performance and the
+  keyboard must be checked on a real phone.**

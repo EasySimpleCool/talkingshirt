@@ -9,6 +9,7 @@
     "dev:netlify": "netlify dev",
     "test": "vitest run --project unit",
     "icons": "node scripts/icons.mjs",
+    "three:min": "node scripts/three-min.mjs",
     "build:site": "npm run icons -- --check"
   },
   "dependencies": {
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
+    "esbuild": "0.27.7",
     "playwright": "^1.60.0",
     "vitest": "^4.1.7"
   }
