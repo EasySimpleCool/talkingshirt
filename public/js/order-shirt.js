@@ -36,6 +36,10 @@ const SETTLE_EPS = 3e-4; // max per-frame vertex move (m) under which the shirt 
 const SETTLE_MAX_FRAMES = 300; // hard stop, so the loop always ends even if the cloth keeps jittering
 const CURSOR_LIGHT = 0.6; // desktop: strength of a light that follows the cursor — soft/subtle, not a metallic hotspot (0 disables it)
 const CURSOR_STANDOFF = 1.0; // metres in front of the chest; further back = a gentler, broader highlight
+const INK_OPACITY = 0.94; // the print lets a little of the cloth through, like ink soaked into cotton
+// The knit's relief under the ink, relative to the cloth's (0 = a smooth sticker). White ink shows relief
+// far less than the black cloth's sheen does, so it takes more than 1 to read at all.
+const INK_KNIT = 1.5;
 const THICKNESS = 0.002, RIM_SEGMENTS = 6; // CLO "Thick" in code: 2 mm inner layer + a rounded rim (matches CLO's Resolution)
 
 // Draws the shirt in `canvas`, a viewport-sized layer behind the page's shirt box. `frame` is the element
@@ -253,11 +257,19 @@ export function createShirtView(canvas, { frame, onError } = {}) {
     const decalGeo = new THREE.BufferGeometry();
     decalGeo.setAttribute("position", pos);
     decalGeo.setAttribute("normal", geo.attributes.normal);
-    decalGeo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    decalGeo.setAttribute("uv", geo.attributes.uv); // the cloth's own UVs, for the knit under the ink
+    decalGeo.setAttribute("uv1", new THREE.BufferAttribute(uv, 2)); // the word's flat projection
     decalGeo.setIndex(decalIndex);
+    tex.channel = 1;
+    // Ink, not a sticker: the body's knit shows through it, and a little of the black cloth does too.
+    const body = shirt.material.find((m) => !/collar/i.test(m.name)) ?? shirt.material[0];
     const decal = new THREE.Mesh(
       decalGeo,
-      new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false }),
+      new THREE.MeshStandardMaterial({
+        map: tex, transparent: true, opacity: INK_OPACITY, roughness: 0.8,
+        normalMap: body.normalMap, normalScale: body.normalScale.clone().multiplyScalar(INK_KNIT),
+        polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false,
+      }),
     );
     decal.frustumCulled = false;
     scene.add(decal);

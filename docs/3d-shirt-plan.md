@@ -31,6 +31,13 @@ The ordering page's flat PNG shirt becomes a WebGL 3D shirt that is the star of 
     preview. Tile 18 mm / `NORMAL_SCALE` 1 / anisotropy 1 unchanged.
   - Also: the no-WebGL fallback input was white on the white page since the PNG was removed; it now takes
     the page's text colour.
+- Polish pass 2, print as ink (2026-12-21): the chest decal now carries the cloth's own UVs (`uv`) next to
+  the word's flat projection (`uv1`, `tex.channel = 1`), so its material takes the body's knit normal map
+  (`INK_KNIT` 1.5x the cloth's relief; white ink shows relief far less than black sheen) and is slightly
+  see-through (`INK_OPACITY` 0.94). Subtle by nature: visible on high-DPI screens up close, not at 1080p.
+  Dropped from the plan after measuring: the edge bleed (under 1 px on screen, only softens the text) and
+  the 4096 px text canvas (the print box tops out at 800 CSS px, so 2048 px already covers it). This
+  replaces the old "print the word into the fabric UV texture" step.
 - (Superseded by the entry above) Zoom animates: camera framed once, fixed DPR-capped square buffer scaled by CSS, `refresh()` re-rasterises when the zoom settles (`public/js/order-shirt.js`).
 - Ready-gate, no %-loader: shirt reveal waits on `await view.ready` (`public/order.html`).
 - PNG removed from the 3D page; WebGL failure keeps the DOM `<input>` usable.
