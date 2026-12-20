@@ -1,6 +1,6 @@
 # 3D shirt (experiment, branch `experiment/motion-3d`)
 
-The end goal is a 3D shirt that people type directly on. This is the proof of concept. [public/3d.html](../public/3d.html) is a sandbox page and `index.html` is untouched. Run `npm run dev` and open `/3d.html`: drag to orbit, pinch or scroll to zoom, and type in the field to put the text on the chest.
+The end goal is a 3D shirt that people type directly on. **It is now live: `index.html` renders the WebGL 3D shirt** (the flat PNG and the `3d.html` / `cloth.html` / `order.html` sandboxes have been removed). Run `npm run dev` and open `/`: the shirt loads, the typed word is drawn on the chest, and it zooms between edit and preview. The living build log is [docs/3d-shirt-plan.md](3d-shirt-plan.md).
 
 ## The principle
 

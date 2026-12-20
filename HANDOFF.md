@@ -9,8 +9,9 @@ Last updated 2026-12-20._
 The ordering page's flat PNG tee becomes a **WebGL 3D shirt that is the hero of the page**. You type a
 word; it's printed on the chest; the shirt zooms between a focused **edit** state and a framed **preview**
 state. The shirt should look like a clean, slightly-thick matte black tee (CLO's "Thick" look) — **not** a
-buckling cloth sim. Work is staged on `public/order.html`; the live PNG `index.html` is untouched until
-promotion. Longer arc: KTX2 textures, then promote the 3D page over `index.html`.
+buckling cloth sim. **Promoted (2026-12-20): `index.html` IS the live 3D page** — the PNG and the
+`order.html` / `cloth.html` / `3d.html` sandboxes have been removed, `order.css` folded into `landing.css`.
+Longer arc: KTX2 textures, minify three.js.
 
 ## What's done (committed + on `origin/main`, through `3201b60`)
 
@@ -51,9 +52,11 @@ promotion. Longer arc: KTX2 textures, then promote the 3D page over `index.html`
 4. **Prune unused GLBs**: `shirt-V4.glb` (committed, unused) and the untracked `shirt-V3.glb` (8 MB
    reference, "don't ship"), `shirt-V5.glb` (20 open loops, abandoned), `shirt-V6.glb` (12k, superseded).
    Keep only `shirt.glb` + `shirt-V7.glb`.
-5. **Remove the `?tune` tuners** and bake any final values.
-6. **Promotion**: replace `index.html` with the 3D page, delete `tshirt.png` + the PNG rules, fold
-   `order.css` into `landing.css`, update `docs/3d-shirt.md`. After a real-phone check.
+5. **Minify + lazy-load three.js** — the live landing page now ships it unminified (~400 KB+). The plan's
+   biggest open perf item.
+
+**Done since this file was first written:** promotion (`index.html` is the 3D page; PNG + 3 sandboxes +
+`order.css` removed; `?tune` tuner dropped from the live page).
 
 ## Decisions, and why
 
@@ -77,23 +80,21 @@ promotion. Longer arc: KTX2 textures, then promote the 3D page over `index.html`
 | File | Role |
 |------|------|
 | `docs/3d-shirt-plan.md` | **The living plan / single source of truth.** Read first. |
-| `public/order.html` | The hero page: importmap, keyboard pin, intro + ready-gate, the hidden `<input>`, the `?tune` panel. |
+| `public/index.html` | The live page: importmap, keyboard pin, intro + ready-gate, the hidden `<input>` driving `createShirtView`. |
 | `public/js/order-shirt.js` | The shirt view: load V7, smooth, merge, dress, thicken, cloth settle-and-rest, live-attribute decal, cursor light, zoom buffer. `createShirtView(canvas,{onError})`. |
 | `public/js/shirt-shell.js` | Three-free geometry maths: `smoothShirt()` (Taubin) + `buildShell()` (inner layer + rim). Unit-tested. |
 | `public/js/shirt-thickness.js` | Three wrapper over `shirt-shell`: `thickenShirt(outerMesh,opts)` → `{ group, update }`. |
 | `public/js/tshirt-look.js` | `token()`, `dressShirtScene()`, knit tiling (`tuneKnit`, `knitLoaded`), `NORMAL_SCALE`. |
 | `public/js/cloth.js` | The XPBD cloth solver (`createCloth`). Plain JS, shared. |
 | `public/js/clo-shirt.js` | `joinSeams`, `syncRender`, `openLoops`, `seamProblems`. Plain JS, shared. |
-| `public/css/landing.css` | Shared chrome: zoom, the edit/preview transition, count/clear/pencil, header/footer drawers, About slide. |
-| `public/css/order.css` | order.html-only: canvas intro, invisible-input selection fix, the fixed footer. |
-| `public/cloth.html` / `public/3d.html` | Sandboxes: live cloth sim (with `?`-less always-on tuner) and a static orbit view. |
+| `public/css/landing.css` | All the page CSS now: zoom, edit/preview transition, canvas intro, invisible-input selection fix, count/clear/pencil, header/footer drawers (footer pinned fixed), About slide. (`order.css` was folded in here.) |
 | `public/assets/models/shirt-V7.glb` | The live shirt. `shirt.glb` = contract reference; V3/V4/V5/V6 are superseded (prune). |
 | `scripts/clo-shirt.test.js`, `scripts/shirt-shell.test.js` | The export contract + the shell/smoothing maths. |
 | `.claude/CLAUDE.md` | Design-system rules + the canvas-interaction exception; gates 3D work on the plan doc. |
 
 ## Run & verify
 
-- Dev: `npm run dev` → the printed `127.0.0.1:<port>`; open `/order.html` (or `?tune`), `/cloth.html`, `/3d.html`.
+- Dev: `npm run dev` → open the printed `127.0.0.1:<port>/` (index is the 3D page).
 - Tests: `npm test`.
 - Headless screenshots via the installed Playwright (chromium) — but **feel, phone perf, keyboard and the
   cloth settle must be checked on a real phone**; the container's software renderer can't judge them.

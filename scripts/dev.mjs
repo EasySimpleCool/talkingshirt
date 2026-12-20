@@ -61,9 +61,6 @@ async function main() {
       await tryListen(port);
       const base = `http://127.0.0.1:${port}`;
       console.log(`TalkingSh*rt dev server: ${base}/`);
-      console.log(`  3D sandbox: ${base}/3d.html`);
-      console.log(`  Cloth sandbox: ${base}/cloth.html`);
-      console.log(`  Order page (3D): ${base}/order.html`);
       if (port !== START_PORT) {
         console.log(`  (port ${START_PORT} was busy — using ${port})`);
       }

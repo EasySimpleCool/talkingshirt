@@ -4,7 +4,7 @@ _Every Claude session (Claude Code on Windows or Mac, cloud sessions, the claude
 
 ## Goal
 
-The ordering page's flat PNG shirt becomes a WebGL 3D shirt that is the star of the page. The typed word is printed on the chest; the shirt zooms between an **edit** state and a **preview** state, inheriting the PNG's transition and position. The landing page is the **only** page: work is staged on `public/order.html` and promoted to `index.html`; the live `index.html` keeps the PNG until then. `/cloth.html` and `/3d.html` are test pages.
+The ordering page's flat PNG shirt becomes a WebGL 3D shirt that is the star of the page. The typed word is printed on the chest; the shirt zooms between an **edit** state and a **preview** state, inheriting the PNG's transition and position. **Done (2026-12-20): `index.html` IS the live 3D page** — the PNG, `order.css`, and the `order.html` / `cloth.html` / `3d.html` sandboxes have all been removed; `order.css` folded into `landing.css`.
 
 ## Done (committed, verified)
 
@@ -85,8 +85,11 @@ Benchmark (`scripts/model/bench-cloth.mjs`, container CPU): 4.3 ms/frame, but st
 3. **Rounded rim** on the 4 open edges (hem, sleeve ends, neckline) so single-layer edges don't look razor-thin.
 4. **Print the word into the fabric UV texture** (decal stays as fallback).
 5. **Minify + lazy-load three.js** (~250 KB off every load).
-6. **Extend the export test** for textures/materials. **Keep the 6,000-point cap** (Quincey, 2026-12-20): the landing page is the only real page and its shirt may get cloth motion later. `/cloth.html` and `/3d.html` are test pages.
-7. **Promotion**: replace `index.html`, delete `tshirt.png` and leftover PNG rules, fold `order.css` into `landing.css`, update `docs/3d-shirt.md` (stale PNG-fallback section). After a real-phone check.
+6. **Extend the export test** for textures/materials. **Keep the 6,000-point cap** (Quincey, 2026-12-20): the landing page is the only real page and its shirt may get cloth motion later.
+7. **Promotion — DONE (2026-12-20)**: `index.html` rebuilt as the 3D page (keeps its OG/Twitter meta,
+   indexable, no `?tune` tuner), `tshirt.png` + PNG rules deleted, `order.css` folded into `landing.css`,
+   the three sandbox pages removed, `scripts/dev.mjs` links trimmed. three.js still unminified (next). On-WebGL-fail
+   the plain input is the fallback (no PNG). **Still wants a real-phone check** of the live page.
 
 ## Superseded ideas (don't revive without asking Quincey)
 
@@ -96,6 +99,6 @@ Benchmark (`scripts/model/bench-cloth.mjs`, container CPU): 4.3 ms/frame, but st
 
 ## Run & verify
 
-- `npm run dev` → http://127.0.0.1:8899/order.html
+- `npm run dev` → the printed `127.0.0.1:<port>/` (index is the 3D page)
 - `npm test`
 - Playwright headless screenshots: wait for `.stage.intro-done`, screenshot edit, type + blur, screenshot preview. Import chromium from the absolute `node_modules/playwright/index.mjs` path.

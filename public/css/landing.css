@@ -151,13 +151,11 @@ body:has(.stage.is-zoomed-out) {
   height: 100%;
 }
 
-.tshirt-image {
+/* The WebGL shirt (order-shirt.js) fills the wrapper and fades/rises on the intro, as the flat PNG used to. */
+.tshirt-canvas {
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: contain;
-  user-select: none;
-  -webkit-user-drag: none;
   opacity: 0;
   transform: translateY(10%);
   transition:
@@ -165,10 +163,16 @@ body:has(.stage.is-zoomed-out) {
     opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear);
 }
 
-.stage.intro-deleting .tshirt-image,
-.stage.intro-done .tshirt-image {
+.stage.intro-deleting .tshirt-canvas,
+.stage.intro-done .tshirt-canvas {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* On WebGL failure JS adds .no-webgl: there is no PNG now, so the dead canvas is hidden and the chest
+   input (below) stays visible, so the word can still be typed and ordered. */
+.stage.no-webgl .tshirt-canvas {
+  display: none;
 }
 
 /* --------------------------- Chest input ---------------------------
@@ -284,6 +288,30 @@ body:has(.stage.is-zoomed-out) {
   }
 }
 
+/* The drawn word on the shirt takes over at intro-done, so the real input's own text, caret, selection
+   and placeholder go invisible — it stays the keyboard/caret source of truth but never shows itself.
+   Skipped under .no-webgl, where the visible input is the fallback. Selecting/long-pressing used to
+   reveal the DOM text (its own font, highlighted), so block selection and hide the highlight; the field
+   stays focusable (typing and the caret are driven programmatically). */
+.stage.intro-done:not(.no-webgl) .chest-text {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage.intro-done:not(.no-webgl) .chest-text::selection {
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.stage.intro-done:not(.no-webgl) .chest-text::placeholder {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
 /* Desktop (mouse/trackpad, same test as the placeholder copy): the print
    box is up to 800px wide, and zoomed out the whole square shrinks to
    that same width. --chest-box is capped so the zoomed-out square still
@@ -305,7 +333,7 @@ body:has(.stage.is-zoomed-out) {
 /* Respect reduced motion — JS also skips the typewriter and snaps
    the stage to .intro-done immediately. */
 @media (prefers-reduced-motion: reduce) {
-  .tshirt-image,
+  .tshirt-canvas,
   .chest-text,
   .tshirt-container {
     transition: none;
@@ -435,6 +463,13 @@ body:has(.stage.is-zoomed-out) {
    holding 3+ characters). visibility keeps its controls out
    of the Tab order while parked; hiding waits for the fade. */
 .order-form .footer-slider {
+  /* Pinned to the viewport bottom, mirroring the fixed header at the top: in the flex flow it rode up the
+     column on mobile as the keyboard closed and the body reserved its space, so it slid in from above;
+     pinned, it slides straight up from below. */
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
   opacity: 0;
   translate: 0 100%;
   visibility: hidden;

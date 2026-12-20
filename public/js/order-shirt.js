@@ -1,6 +1,6 @@
 // The 3D shirt for the ordering page (docs/3d-shirt.md): a front-facing shirt with the typed word and a
 // caret drawn on the chest. The real <input> stays the keyboard/caret source of truth and is invisible
-// (order.css); this only draws what the shirt shows. Like 3d.html's shirt (load shirt.glb, dress from
+// (landing.css); this only draws what the shirt shows. Loads the shirt GLB, dresses it from
 // tokens, print on the chest) minus OrbitControls, framed so the print lands where the flat PNG's chest
 // guide did. A very subtle cloth settle runs on load (the same solver as cloth.html) so the shirt drapes
 // into place instead of sitting frozen; once it settles the loop stops and rendering is on demand again
@@ -126,7 +126,7 @@ export function createShirtView(canvas, { onError } = {}) {
   // every zoom step — the canvas is a square that CSS scales through the zoom exactly as it scaled the PNG.
   let chestY = 0, chestZ = 0;
   const setupCamera = () => {
-    camera.aspect = 1; // the canvas is square (order.css)
+    camera.aspect = 1; // the canvas is square (landing.css)
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const dist = PRINT_W / (PRINT_FRACTION * 2) / t;
     camera.position.set(0, chestY, chestZ + dist);
