@@ -100,6 +100,7 @@
       import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
       import { token, dressShirtScene } from "/js/tshirt-look.js";
       import { thickenShirt } from "/js/shirt-thickness.js";
+      import { smoothShirt } from "/js/shirt-shell.js";
 
       const canvas = document.querySelector("canvas");
       const input = document.querySelector("input");
@@ -166,6 +167,7 @@
       const pieces = [];
       gltf.scene.traverse((o) => { if (o.isMesh) pieces.push(o); });
       const geo = mergeGeometries(pieces.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld)), true);
+      smoothShirt(geo.attributes.position.array, geo.index.array, { iterations: 5 }); // soften the CLO drape's folds
       const shirt = new THREE.Mesh(geo, pieces.map((o) => o.material));
       try { dressShirtScene(shirt); } catch (e) { info.textContent = e.message; throw e; }
       shirt.frustumCulled = false;

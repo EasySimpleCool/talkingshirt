@@ -117,6 +117,7 @@
       import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
       import { joinSeams, seamProblems, syncRender } from "/js/clo-shirt.js";
       import { thickenShirt } from "/js/shirt-thickness.js";
+      import { smoothShirt } from "/js/shirt-shell.js";
       import { token, dressShirtScene, tuneKnit } from "/js/tshirt-look.js";
 
       const canvas = document.querySelector("canvas");
@@ -155,6 +156,7 @@
       gltf.scene.traverse((o) => { if (o.isMesh) pieces.push(o); });
       const geo = mergeGeometries(pieces.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld)), true);
       const pos = geo.attributes.position;
+      smoothShirt(pos.array, geo.index.array, { iterations: 5 }); // soften the CLO drape's folds
       pos.setUsage(THREE.DynamicDrawUsage);
       const sim = joinSeams(pos.array, geo.index.array);
       const problems = seamProblems(sim.index);

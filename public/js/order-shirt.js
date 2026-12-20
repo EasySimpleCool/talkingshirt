@@ -14,6 +14,7 @@ import { token, dressShirtScene, knitLoaded } from "/js/tshirt-look.js";
 import { createCloth } from "/js/cloth.js";
 import { joinSeams, seamProblems, syncRender } from "/js/clo-shirt.js";
 import { thickenShirt } from "/js/shirt-thickness.js";
+import { smoothShirt } from "/js/shirt-shell.js";
 import { caretX } from "/js/order-text.js";
 
 const CHEST_FROM_TOP = 0.24; // the chest row, as a fraction of the shirt's height (where the decal sits)
@@ -28,7 +29,8 @@ const PRINT_FRACTION = 0.22;
 const RENDER_CAP = 2048;
 // Very subtle cloth: barely any gravity, heavily damped, so the shirt relaxes into a soft drape and then
 // stops. Tunable live via order.html's ?tune panel (physics group); bake the chosen values here.
-const CLOTH = { gravity: 2.5, damping: 20, attachSoft: 1e-3, bend: 5e-3 };
+const CLOTH = { gravity: 0.3, damping: 20, attachSoft: 8e-4, bend: 5e-3 }; // very gentle: near-zero gravity + tight attach so the sides can't buckle
+const SMOOTH_ITER = 5; // Taubin smoothing passes to soften the CLO drape (shirt-shell.js)
 const SETTLE_EPS = 3e-4; // max per-frame vertex move (m) under which the shirt counts as at rest
 const SETTLE_MAX_FRAMES = 300; // hard stop, so the loop always ends even if the cloth keeps jittering
 const CURSOR_LIGHT = 0.6; // desktop: strength of a light that follows the cursor — soft/subtle, not a metallic hotspot (0 disables it)
@@ -180,6 +182,7 @@ export function createShirtView(canvas, { onError } = {}) {
     gltf.scene.traverse((o) => { if (o.isMesh) pieces.push(o); });
     geo = mergeGeometries(pieces.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld)), true);
     pos = geo.attributes.position;
+    smoothShirt(pos.array, geo.index.array, { iterations: SMOOTH_ITER }); // soften the CLO drape's folds before the sim/print read it
     pos.setUsage(THREE.DynamicDrawUsage);
     sim = joinSeams(pos.array, geo.index.array);
     const problems = seamProblems(sim.index);
@@ -207,9 +210,10 @@ export function createShirtView(canvas, { onError } = {}) {
     }
     const H = top - bottom;
     const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    // Loosen only toward the hem; the sides stay pinned (no side term) so the armpit/side can't buckle.
     const soft = Float32Array.from({ length: count }, (_, i) => {
-      const t = (top - rest[i * 3 + 1]) / H, side = Math.abs(rest[i * 3]) / halfW;
-      return t < 0.06 ? 0 : Math.max(0.04, smooth(0.3, 1, t), smooth(0.55, 1, side));
+      const t = (top - rest[i * 3 + 1]) / H;
+      return t < 0.06 ? 0 : Math.max(0.04, smooth(0.3, 1, t));
     });
     cloth = createCloth(rest, sim.index, soft, CLOTH);
     prevX = Float32Array.from(cloth.x);

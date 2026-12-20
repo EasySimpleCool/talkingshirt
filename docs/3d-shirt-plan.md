@@ -19,6 +19,12 @@ The ordering page's flat PNG shirt becomes a WebGL 3D shirt that is the star of 
   the cloth via a live-attribute decal (the old `DecalGeometry` is gone). Baked settings in `CLOTH`
   (gravity 2.5, damping 20, attachSoft 1e-3, bend 5e-3, chosen on the tuner); still tunable live via
   `order.html?tune`. Feel + phone perf still want a real-device check. (Drape/life, not wrinkle removal.)
+- Fix the folds/scrunch (2026-12-20): the armpit/side buckle was the cloth settle (gravity sagging the
+  loose sides) on top of the CLO drape's folds. Fix: `smoothShirt()` in `shirt-shell.js` — Taubin (λ/μ,
+  shrink-free) smoothing of the welded mesh, run after merge on all three pages, softens the baked folds.
+  The settle is now very gentle (`CLOTH` gravity 0.3, attachSoft 8e-4) and the soft map pins the sides (no
+  side-looseness term) so the armpit can't buckle. Knit kept as-is (its grid now the most visible texture;
+  lower `NORMAL_SCALE` if unwanted). Unit-tested (`scripts/shirt-shell.test.js`: count preserved, no deflate).
 - V7 shirt + order.html polish (2026-12-20): pages load `shirt-V7.glb` (clean 4-loop 18 mm export, 5,384
   solver points — **under the 6k cap**: fixed geometry, light, passes the export contract). Supersedes the
   V4 (70k) and V6 (12k) trial exports. Cursor light softened (intensity 0.6, standoff

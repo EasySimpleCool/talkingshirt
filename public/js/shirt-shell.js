@@ -8,6 +8,38 @@
 
 import { joinSeams } from "./clo-shirt.js";
 
+// Taubin (λ/μ) smoothing on the welded topology, in place on `position`. Softens the CLO drape's harsh
+// folds and buckles for a cleaner, less-literal shirt. Taubin alternates a positive (λ) and a slightly
+// larger negative (μ) Laplacian pass so the mesh doesn't deflate the way plain Laplacian does. Welds first
+// so smoothing crosses the doubled seams (no cracks); the weld is by position, same as the rest of the pipeline.
+export function smoothShirt(position, index, { iterations = 5, lambda = 0.5, mu = -0.53 } = {}) {
+  const { map } = joinSeams(position, index);
+  let nW = 0;
+  for (let i = 0; i < map.length; i++) if (map[i] + 1 > nW) nW = map[i] + 1;
+  const w = new Float32Array(nW * 3);
+  for (let i = 0; i < map.length; i++) { const m = map[i] * 3; w[m] = position[i * 3]; w[m + 1] = position[i * 3 + 1]; w[m + 2] = position[i * 3 + 2]; }
+  const adj = Array.from({ length: nW }, () => new Set());
+  for (let t = 0; t < index.length; t += 3) {
+    const a = map[index[t]], b = map[index[t + 1]], c = map[index[t + 2]];
+    adj[a].add(b); adj[a].add(c); adj[b].add(a); adj[b].add(c); adj[c].add(a); adj[c].add(b);
+  }
+  const nbr = adj.map((s) => [...s]), tmp = new Float32Array(nW * 3);
+  const pass = (factor) => {
+    for (let v = 0; v < nW; v++) {
+      const ns = nbr[v], k = ns.length, v3 = v * 3;
+      if (!k) { tmp[v3] = w[v3]; tmp[v3 + 1] = w[v3 + 1]; tmp[v3 + 2] = w[v3 + 2]; continue; }
+      let sx = 0, sy = 0, sz = 0;
+      for (const j of ns) { sx += w[j * 3]; sy += w[j * 3 + 1]; sz += w[j * 3 + 2]; }
+      tmp[v3] = w[v3] + factor * (sx / k - w[v3]);
+      tmp[v3 + 1] = w[v3 + 1] + factor * (sy / k - w[v3 + 1]);
+      tmp[v3 + 2] = w[v3 + 2] + factor * (sz / k - w[v3 + 2]);
+    }
+    w.set(tmp);
+  };
+  for (let i = 0; i < iterations; i++) { pass(lambda); pass(mu); }
+  for (let i = 0; i < map.length; i++) { const m = map[i] * 3; position[i * 3] = w[m]; position[i * 3 + 1] = w[m + 1]; position[i * 3 + 2] = w[m + 2]; }
+}
+
 // Merge a per-triangle material list (draw order) into contiguous { start, count, materialIndex } groups.
 function runGroups(triMat) {
   const groups = [];
