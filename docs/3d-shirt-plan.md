@@ -19,8 +19,9 @@ The ordering page's flat PNG shirt becomes a WebGL 3D shirt that is the star of 
   the cloth via a live-attribute decal (the old `DecalGeometry` is gone). Baked settings in `CLOTH`
   (gravity 2.5, damping 20, attachSoft 1e-3, bend 5e-3, chosen on the tuner); still tunable live via
   `order.html?tune`. Feel + phone perf still want a real-device check. (Drape/life, not wrinkle removal.)
-- V6 shirt + order.html polish (2026-12-20): pages load `shirt-V6.glb` (clean 4-loop export, ~12k solver
-  points — over the 6k cap, accepted for the extreme look). Cursor light softened (intensity 0.6, standoff
+- V7 shirt + order.html polish (2026-12-20): pages load `shirt-V7.glb` (clean 4-loop 18 mm export, 5,384
+  solver points — **under the 6k cap**: fixed geometry, light, passes the export contract). Supersedes the
+  V4 (70k) and V6 (12k) trial exports. Cursor light softened (intensity 0.6, standoff
   1 m, decay 1) so it's a gentle wash not a metallic hotspot. The invisible chest `<input>` can no longer
   reveal itself — transparent `::selection` + `user-select: none` at `intro-done` (`order.css`). Edit→preview
   snaps the count/clear out instantly (no lingering) while the pencil still fades in after the zoom. The

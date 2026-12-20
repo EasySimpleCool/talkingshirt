@@ -171,7 +171,7 @@ export function createShirtView(canvas, { onError } = {}) {
   };
 
   const ready = (async () => {
-    const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V6.glb"); // V6: clean 4-loop export, ~12k points (over the 6k cloth cap, accepted for now)
+    const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V7.glb"); // V7: clean 4-loop 18mm export, 5,384 solver points (under the 6k cloth cap)
     gltf.scene.updateMatrixWorld(true);
 
     // One render mesh from the pattern pieces, with the doubled seams joined into the mesh the solver

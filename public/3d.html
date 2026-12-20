@@ -159,7 +159,7 @@
 
       // The shirt exactly as CLO exported it (docs/3d-shirt.md): one mesh per pattern piece, and where CLO
       // put it. The camera and the print work from its bounds below.
-      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V6.glb"); // V6: clean 4-loop export, ~12k points (over the 6k cloth cap, accepted for now)
+      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V7.glb"); // V7: clean 4-loop 18mm export, 5,384 solver points (under the 6k cloth cap)
       // Merge the pattern pieces into one mesh (grouped, so Body + Collar stay separate materials), dress
       // from the tokens, then thicken in code to CLO's "Thick" look (inner layer + rounded rim).
       gltf.scene.updateMatrixWorld(true);
