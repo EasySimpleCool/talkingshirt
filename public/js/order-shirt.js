@@ -31,7 +31,8 @@ const RENDER_CAP = 2048;
 const CLOTH = { gravity: 2.5, damping: 20, attachSoft: 1e-3, bend: 5e-3 };
 const SETTLE_EPS = 3e-4; // max per-frame vertex move (m) under which the shirt counts as at rest
 const SETTLE_MAX_FRAMES = 300; // hard stop, so the loop always ends even if the cloth keeps jittering
-const CURSOR_LIGHT = 3; // desktop: strength of a light that follows the cursor (0 disables it)
+const CURSOR_LIGHT = 0.6; // desktop: strength of a light that follows the cursor — soft/subtle, not a metallic hotspot (0 disables it)
+const CURSOR_STANDOFF = 1.0; // metres in front of the chest; further back = a gentler, broader highlight
 const THICKNESS = 0.002, RIM_SEGMENTS = 6; // CLO "Thick" in code: 2 mm inner layer + a rounded rim (matches CLO's Resolution)
 
 // Builds the shirt in `canvas` (a square the CSS zoom scales, like the PNG it replaces). Returns
@@ -61,11 +62,11 @@ export function createShirtView(canvas, { onError } = {}) {
 
   // Desktop only: a point light that follows the cursor, so moving the mouse rakes highlights across the
   // knit. Positioned just in front of the chest; only re-renders on move (cheap, like the text redraws).
-  const cursorLight = new THREE.PointLight(0xffffff, CURSOR_LIGHT, 0, 2);
+  const cursorLight = new THREE.PointLight(0xffffff, CURSOR_LIGHT, 0, 1); // decay 1: a soft wash, not a tight specular hotspot
   scene.add(cursorLight);
   const moveCursorLight = (e) => {
     const nx = (e.clientX / innerWidth) * 2 - 1, ny = (e.clientY / innerHeight) * 2 - 1;
-    cursorLight.position.set(nx * 0.6, chestY - ny * 0.6, chestZ + 0.5);
+    cursorLight.position.set(nx * 0.6, chestY - ny * 0.6, chestZ + CURSOR_STANDOFF);
     requestRender();
   };
 
@@ -170,7 +171,7 @@ export function createShirtView(canvas, { onError } = {}) {
   };
 
   const ready = (async () => {
-    const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V4.glb"); // EXTREME: full-res fixed geometry (over the 6k cap on purpose)
+    const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V6.glb"); // V6: clean 4-loop export, ~12k points (over the 6k cloth cap, accepted for now)
     gltf.scene.updateMatrixWorld(true);
 
     // One render mesh from the pattern pieces, with the doubled seams joined into the mesh the solver
@@ -248,7 +249,7 @@ export function createShirtView(canvas, { onError } = {}) {
 
     setupCamera();
     addEventListener("resize", refresh);
-    cursorLight.position.set(0, chestY + 0.3, chestZ + 0.5); // front-top until the cursor moves it
+    cursorLight.position.set(0, chestY + 0.3, chestZ + CURSOR_STANDOFF); // front-top until the cursor moves it
     if (matchMedia("(hover: hover) and (pointer: fine)").matches) addEventListener("pointermove", moveCursorLight);
     await knitLoaded(); // the knit normal maps, so the reveal paints with the texture already on
     refresh();

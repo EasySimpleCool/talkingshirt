@@ -405,6 +405,15 @@ body:has(.stage.is-zoomed-out) {
   }
 }
 
+/* Leaving edit for preview: snap the count + clear out at once, so they don't hang at the big-text spot
+   while the shirt zooms away beneath them. The pencil still fades in once the zoom lands (rule above). */
+.stage.is-zoomed-out .char-count,
+.stage.is-zoomed-out .clear-text {
+  opacity: 0;
+  visibility: hidden;
+  transition-duration: 0s;
+}
+
 /* ------------------------------ Footer strip ----------------------------- */
 
 .order-actions {
@@ -422,8 +431,12 @@ body:has(.stage.is-zoomed-out) {
 }
 
 .order-form .footer-slider {
+  /* Two motions split across properties so they can run at different paces: the preview drawer uses the
+     `translate` property (base, in step with the header), which frees `transform` for the About slide at
+     slow (in step with the stage — the footer is part of that "preview page"). */
   transition:
-    transform var(--output-motion-duration-base) var(--motion-ease-out),
+    translate var(--output-motion-duration-base) var(--motion-ease-out),
+    transform var(--output-motion-duration-slow) var(--motion-ease-out),
     opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear),
     visibility 0s linear var(--output-motion-duration-fast);
 }
@@ -433,14 +446,14 @@ body:has(.stage.is-zoomed-out) {
    of the Tab order while parked; hiding waits for the fade. */
 .order-form .footer-slider {
   opacity: 0;
-  transform: translateY(100%);
+  translate: 0 100%;
   visibility: hidden;
   pointer-events: none;
 }
 
 .order-form:has(.stage.is-zoomed-out) .footer-slider {
   opacity: 1;
-  transform: translateY(0);
+  translate: 0 0;
   visibility: visible;
   transition-delay: 0s;
   pointer-events: auto;

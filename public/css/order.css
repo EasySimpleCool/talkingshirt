@@ -32,6 +32,17 @@
   color: transparent;
   -webkit-text-fill-color: transparent;
   caret-color: transparent;
+  /* The word is drawn on the shirt; the real field must never show itself. Selecting or long-pressing it
+     used to reveal the DOM text (its own font, highlighted), so block selection and hide the highlight.
+     It stays focusable — typing and the caret are driven programmatically. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage.intro-done:not(.no-webgl) .chest-text::selection {
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
 .stage.intro-done:not(.no-webgl) .chest-text::placeholder {

@@ -19,6 +19,13 @@ The ordering page's flat PNG shirt becomes a WebGL 3D shirt that is the star of 
   the cloth via a live-attribute decal (the old `DecalGeometry` is gone). Baked settings in `CLOTH`
   (gravity 2.5, damping 20, attachSoft 1e-3, bend 5e-3, chosen on the tuner); still tunable live via
   `order.html?tune`. Feel + phone perf still want a real-device check. (Drape/life, not wrinkle removal.)
+- V6 shirt + order.html polish (2026-12-20): pages load `shirt-V6.glb` (clean 4-loop export, ~12k solver
+  points — over the 6k cap, accepted for the extreme look). Cursor light softened (intensity 0.6, standoff
+  1 m, decay 1) so it's a gentle wash not a metallic hotspot. The invisible chest `<input>` can no longer
+  reveal itself — transparent `::selection` + `user-select: none` at `intro-done` (`order.css`). Edit→preview
+  snaps the count/clear out instantly (no lingering) while the pencil still fades in after the zoom. The
+  About slide moves the footer in lockstep with the stage: the preview drawer moved to the `translate`
+  property (base, with the header), freeing `transform` for the About slide at slow (with the stage).
 - Knit tiled in code: `dressShirt()` assigns a tiling normal map per material — jersey on the body, rib
   on the collar (`public/assets/models/textures/`), `RepeatWrapping`. `dressShirtScene()` measures the
   shirt's real metres-per-UV and sizes the tile to `TILE_*_MM`, so it survives a re-export at a different

@@ -149,7 +149,7 @@
       // put it (metres, front facing +Z, hung on the avatar). Merge the pieces
       // into one render mesh and join the doubled seams into the mesh the solver simulates. Everything
       // below works from the shirt's own bounds, so it doesn't matter how high CLO hung it.
-      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V4.glb"); // EXTREME: full-res fixed geometry (over the 6k cap on purpose)
+      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V6.glb"); // V6: clean 4-loop export, ~12k points (over the 6k cloth cap, accepted for now)
       gltf.scene.updateMatrixWorld(true);
       const pieces = [];
       gltf.scene.traverse((o) => { if (o.isMesh) pieces.push(o); });
