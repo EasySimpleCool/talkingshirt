@@ -11,6 +11,19 @@ export function viewOffset(frame, canvas, chestFromTop) {
   return [side, side, canvas.x - frame.x, canvas.y - frame.y + (0.5 - chestFromTop) * side, canvas.width, canvas.height];
 }
 
+// Turning the shirt by dragging it. MAX_TURN is 45° either way: a 90° cone from the chest toward the
+// viewer, so the back (which has nothing on it) never shows. TURN_GRIP is the radius the drag turns
+// about, as a fraction of the shirt square's width: about the shirt's half-width, so the cloth roughly
+// follows the finger.
+export const MAX_TURN = Math.PI / 4;
+const TURN_GRIP = 0.275;
+
+// The angle (radians, + turns the front toward the right) the shirt should head for after its current
+// goal is dragged `dxPx` sideways, with the shirt square `frameWidth` px wide on screen.
+export function turnGoal(goal, dxPx, frameWidth) {
+  return Math.max(-MAX_TURN, Math.min(MAX_TURN, goal + dxPx / (TURN_GRIP * frameWidth)));
+}
+
 // The caret x within the text canvas: the word is centred, so start at its left edge and advance by the
 // width of the text before the caret. `measure` is a width function (ctx.measureText(s).width). shortcut:
 // a word wider than the canvas is squeezed by fillText's maxWidth but measured unsqueezed, so the caret

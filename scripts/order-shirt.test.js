@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { caretX, viewOffset } from "../public/js/order-text.js";
+import { MAX_TURN, caretX, turnGoal, viewOffset } from "../public/js/order-text.js";
+
+describe("turnGoal", () => {
+  it("turns with the drag, further for the same drag on a smaller shirt", () => {
+    expect(turnGoal(0, 55, 800)).toBeCloseTo(0.25); // 55px on an 800px square: 55 / (0.275 * 800) radians
+    expect(turnGoal(0, -55, 800)).toBeCloseTo(-0.25); // dragging left turns it left
+    expect(turnGoal(0.25, 55, 800)).toBeCloseTo(0.5); // a drag adds to where it was heading
+    expect(turnGoal(0, 55, 400)).toBeCloseTo(0.5);
+  });
+
+  it("stops at 45° either way, so the back never shows", () => {
+    expect(turnGoal(0, 5000, 800)).toBe(MAX_TURN);
+    expect(turnGoal(0, -5000, 800)).toBe(-MAX_TURN);
+    expect(turnGoal(MAX_TURN, 10, 800)).toBe(MAX_TURN);
+    expect(MAX_TURN).toBeCloseTo(Math.PI / 4);
+  });
+});
 
 describe("viewOffset", () => {
   it("shows the whole square, chest 27% down, when the canvas is the frame", () => {

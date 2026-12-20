@@ -145,6 +145,17 @@ body:has(.stage.is-zoomed-out) {
   top: calc(50% - (0.5 - var(--chest-top)) * var(--zoom-out-size));
 }
 
+/* Preview: the shirt turns when dragged sideways (the page script). pan-y leaves sideways touch drags
+   to the page instead of the browser taking them as a pan; pinch-zoom stays. */
+.stage.is-zoomed-out {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+}
+
+.stage.is-turning {
+  cursor: grabbing;
+}
+
 .tshirt-wrapper {
   position: relative;
   width: 100%;

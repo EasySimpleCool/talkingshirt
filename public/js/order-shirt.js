@@ -15,7 +15,7 @@ import { createCloth } from "/js/cloth.js";
 import { joinSeams, seamProblems, syncRender } from "/js/clo-shirt.js";
 import { thickenShirt } from "/js/shirt-thickness.js";
 import { smoothShirt } from "/js/shirt-shell.js";
-import { caretX, viewOffset } from "/js/order-text.js";
+import { caretX, turnGoal, viewOffset } from "/js/order-text.js";
 
 const CHEST_FROM_TOP = 0.24; // the chest row, as a fraction of the shirt's height (where the decal sits)
 const PRINT_W = 0.20; // the print box on the model, metres
@@ -40,19 +40,20 @@ const INK_OPACITY = 0.94; // the print lets a little of the cloth through, like 
 // The knit's relief under the ink, relative to the cloth's (0 = a smooth sticker). White ink shows relief
 // far less than the black cloth's sheen does, so it takes more than 1 to read at all.
 const INK_KNIT = 1.5;
+const TURN_EASE = 12; // per second: how fast the shirt catches up with a drag, and swings back to front after it
 const THICKNESS = 0.002, RIM_SEGMENTS = 6; // CLO "Thick" in code: 2 mm inner layer + a rounded rim (matches CLO's Resolution)
 
 // Draws the shirt in `canvas`, a viewport-sized layer behind the page's shirt box. `frame` is the element
 // whose square box says where the whole shirt sits (CSS moves and scales it: the zoom, the intro rise);
 // the canvas draws just its own window of that square at the screen's resolution, and redraws every frame
-// the square moves. Returns { ready, setText }. `ready` rejects if WebGL isn't available or the model
-// fails, so the page can fall back to the plain input.
+// the square moves. Returns { ready, setText, turnBy, faceFront }. `ready` rejects if WebGL isn't
+// available or the model fails, so the page can fall back to the plain input.
 export function createShirtView(canvas, frame) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch (e) {
-    return { ready: Promise.reject(e), setText() {} };
+    return { ready: Promise.reject(e), setText() {}, turnBy() {}, faceFront() {} };
   }
   renderer.toneMapping = THREE.NeutralToneMapping; // pixelRatio stays 1; syncView() folds DPR into the buffer size
   canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
@@ -68,6 +69,12 @@ export function createShirtView(canvas, frame) {
   const fill = new THREE.DirectionalLight(0xffffff, 0.5);
   fill.position.set(1.6, 0.4, 2);
   scene.add(key, fill);
+
+  // Everything that is the shirt (cloth, thickness, print) goes in here, so it turns as one piece about
+  // its vertical axis. The export is centred on x = 0, z = 0, so it turns in place; the lights and the
+  // camera stay put.
+  const turn = new THREE.Group();
+  scene.add(turn);
 
   const camera = new THREE.PerspectiveCamera(25, 1, 0.05, 20);
 
@@ -98,19 +105,36 @@ export function createShirtView(canvas, frame) {
     return true;
   };
 
+  // Turning: a drag moves the goal and the shirt eases toward it each frame, never jumping straight to
+  // it. Pointer events arrive unevenly, and a shirt that moved once per event twitched (the old cloth
+  // sandbox's lesson). Reduced motion snaps instead, so only the drag itself moves the shirt.
+  const snapTurn = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let yaw = 0, yawGoal = 0, lastTick = 0;
+  const stepTurn = (now) => {
+    const dt = Math.min(1 / 30, lastTick ? (now - lastTick) / 1000 : 1 / 60);
+    yaw += (yawGoal - yaw) * (snapTurn ? 1 : 1 - Math.exp(-TURN_EASE * dt));
+    if (Math.abs(yawGoal - yaw) < 1e-4) yaw = yawGoal;
+    turn.rotation.y = yaw;
+  };
+
   // One loop draws everything, and only runs while there is something to draw: the cloth settling, the
-  // shirt's frame moving (follow), or a one-off change (requestRender: text, caret blink, cursor light).
-  // A still shirt costs nothing.
+  // shirt turning, its frame moving (follow), or a one-off change (requestRender: text, caret blink,
+  // cursor light). A still shirt costs nothing.
   let looping = false, settling = false, dirty = false, still = FOLLOW_STILL;
   const tick = (now) => {
-    const stepped = settling;
+    const stepped = settling, turning = yaw !== yawGoal;
     if (settling) stepCloth(now);
+    if (turning) stepTurn(now);
+    lastTick = now;
     still = syncView() ? 0 : still + 1;
-    if (stepped || dirty || still === 0) { dirty = false; renderer.render(scene, camera); }
-    if (settling || still < FOLLOW_STILL) requestAnimationFrame(tick);
-    else looping = false;
+    if (stepped || turning || dirty || still === 0) { dirty = false; renderer.render(scene, camera); }
+    if (settling || yaw !== yawGoal || still < FOLLOW_STILL) requestAnimationFrame(tick);
+    else { looping = false; lastTick = 0; }
   };
   const wake = () => { if (!looping) { looping = true; requestAnimationFrame(tick); } };
+  // Turn the shirt as a sideways drag of `dxPx` asks (order-text.js limits it), or back to face front.
+  const turnBy = (dxPx) => { yawGoal = turnGoal(yawGoal, dxPx, frame.getBoundingClientRect().width); wake(); };
+  const faceFront = () => { yawGoal = 0; wake(); };
   const requestRender = () => { dirty = true; wake(); };
   // Keep redrawing while the frame moves (a CSS zoom, the intro rise, the keyboard), then stop.
   const follow = () => { still = 0; wake(); };
@@ -211,12 +235,12 @@ export function createShirtView(canvas, frame) {
     const shirt = new THREE.Mesh(geo, pieces.map((o) => o.material));
     dressShirtScene(shirt); // colour + sheen + knit, on every material (body + collar)
     shirt.frustumCulled = false; // its bounds change as it settles
-    scene.add(shirt);
+    turn.add(shirt);
 
     // Thicken in code to CLO's "Thick" look (inner layer + rounded rim); the thin mesh above still drives
     // the solver and the print. Built on the dressed materials, so the rim's clones inherit the look.
     thick = thickenShirt(shirt, { thickness: THICKNESS, segments: RIM_SEGMENTS });
-    scene.add(thick.group);
+    turn.add(thick.group);
 
     // Softness: collar/shoulders pinned, the chest (where the print sits) near-rigid so the word doesn't
     // drift, hem/sleeves loose.
@@ -275,7 +299,7 @@ export function createShirtView(canvas, frame) {
       }),
     );
     decal.frustumCulled = false;
-    scene.add(decal);
+    turn.add(decal);
 
     setupCamera();
     // Follow the shirt's frame wherever CSS takes it. Transitions cover the zoom, the intro rise and the
@@ -294,5 +318,5 @@ export function createShirtView(canvas, frame) {
     draw();
   })();
 
-  return { ready, setText };
+  return { ready, setText, turnBy, faceFront };
 }

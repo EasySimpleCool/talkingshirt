@@ -170,8 +170,35 @@
           stage.classList.add("is-zooming");
           clearTimeout(zooming);
           zooming = setTimeout(() => stage.classList.remove("is-zooming"), zoomMs);
+          if (!on) endTurn(); // editing needs the word back under the input
           syncShirt();
         };
+        // Preview only: drag sideways to turn the shirt, up to 45° either way so its back never shows
+        // (order-text.js); it swings back to face front on release. A press on the word, the pencil or
+        // the clear button isn't a drag, so they keep doing what they do.
+        let turning = null; // the dragging pointer: its id and last x
+        const endTurn = () => {
+          if (!turning) return;
+          turning = null;
+          stage.classList.remove("is-turning");
+          view?.faceFront();
+        };
+        stage.addEventListener("pointerdown", (e) => {
+          if (turning || !e.isPrimary || e.button !== 0 || e.target.closest("button, label")) return;
+          if (!stage.classList.contains("intro-done") || !stage.classList.contains("is-zoomed-out")) return;
+          turning = { id: e.pointerId, x: e.clientX };
+          stage.setPointerCapture(e.pointerId);
+          stage.classList.add("is-turning");
+          e.preventDefault(); // no text selection while dragging
+        });
+        stage.addEventListener("pointermove", (e) => {
+          if (turning?.id !== e.pointerId) return;
+          view?.turnBy(e.clientX - turning.x);
+          turning.x = e.clientX;
+        });
+        for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+          stage.addEventListener(type, (e) => { if (turning?.id === e.pointerId) endTurn(); });
+        }
         input.addEventListener("focus", () => preview(false));
         input.addEventListener("blur", () => {
           if (stage.classList.contains("intro-done") && input.validity.valid) preview(true);

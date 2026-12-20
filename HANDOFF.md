@@ -18,14 +18,16 @@ Everything in the plan's "Done" list. The 2026-12-21 polish pass, in short:
 - The knit's zigzag/camouflage patches are gone. The real cause was the smoothing sliding vertices
   sideways and distorting the UVs; it now moves them only along their normals. The knit's mip levels are
   also built by hand so it fades out instead of aliasing.
+- In preview the shirt turns with a sideways drag (45° either way, swings back to front).
 - The look is Quincey's pick: soft-studio lights, sheen 0.2, 18 mm knit.
 - The word is ink (knit shows through it), three.js is minified and loaded in the background, V7 is
   `shirt.glb`, the no-WebGL fallback is readable again.
 
 ## What's next
 
-1. **Real-phone pass**: keyboard with the new canvas, zoom smoothness at 3x, how the knit and ink read.
-2. Delete the stray untracked files (`shirt-V3.glb`, `shirt-V5.glb`, `_incoming/`).
+1. **Real-phone pass**: keyboard with the new canvas, zoom smoothness at 3x, how the knit and ink read, the turn.
+2. **Physics** (the endgame): make the cloth lag and sway behind the turn. See "Motion notes" in `docs/3d-shirt.md`.
+3. Delete the stray untracked files (`shirt-V3.glb`, `shirt-V5.glb`, `_incoming/`).
 
 ## Decisions, and why
 
@@ -48,8 +50,8 @@ Everything in the plan's "Done" list. The 2026-12-21 polish pass, in short:
 | `docs/3d-shirt-plan.md` | **The living plan.** Read first. |
 | `docs/3d-shirt.md` | How the shirt works, the CLO export steps, the tuning constants. |
 | `public/index.html` | The page: importmap, preloads, keyboard pin, intro + ready-gate, the hidden `<input>` driving the view. |
-| `public/js/order-shirt.js` | The shirt view: `createShirtView(canvas, frame)` → `{ ready, setText }`. |
-| `public/js/order-text.js` | Pure helpers: `caretX`, `viewOffset`. |
+| `public/js/order-shirt.js` | The shirt view: `createShirtView(canvas, frame)` → `{ ready, setText, turnBy, faceFront }`. |
+| `public/js/order-text.js` | Pure helpers: `caretX`, `viewOffset`, `turnGoal`. |
 | `public/js/shirt-shell.js`, `shirt-thickness.js` | `smoothShirt` (normal-only Taubin), `buildShell` / `thickenShirt`. |
 | `public/js/tshirt-look.js` | Tokens → colour and sheen; the tiled knit and `knitMips`. |
 | `public/js/cloth.js`, `clo-shirt.js` | The XPBD solver; seam joining and export checks. |

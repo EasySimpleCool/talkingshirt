@@ -8,6 +8,10 @@ A WebGL 3D shirt that is the star of the ordering page. The typed word is printe
 
 ## Done (committed, verified headless)
 
+**Drag to turn, 2026-12-21**
+
+- In preview, a sideways drag turns the shirt up to 45° either way (a 90° cone toward the viewer, so the back never shows); it swings back to front on release and when going into edit. Preview only. Rigid: one `THREE.Group` rotates, eased toward a goal (`turnGoal()` in `order-text.js`, `TURN_EASE` in `order-shirt.js`); the page script owns the pointer gesture. Details in `docs/3d-shirt.md`, "Turning".
+
 **Polish pass, 2026-12-21**
 
 - **Sharp render.** The canvas used to be the whole shirt square with a buffer capped at 2048 px, stretched by CSS (about 1.8x on desktop, 2x on phones; the zoom-in stretched a ~700 px frame 5x for 600 ms). Now the canvas is a viewport-sized layer in `.stage` and an empty `.tshirt-frame` keeps the square that CSS zooms and raises. `syncView()` (`order-shirt.js`) sets the camera's view offset from the two boxes (`viewOffset()` in `order-text.js`, unit-tested), so the canvas draws only its window of the shirt at device resolution (`PIXEL_BUDGET` 6e6 px). One rAF loop draws while the cloth settles or the frame moves, then stops. `refresh()` and `RENDER_CAP` are gone.
@@ -42,10 +46,11 @@ A WebGL 3D shirt that is the star of the ordering page. The typed word is printe
 
 ## Next, in order
 
-1. **Real-phone pass** (headless can't judge it): the keyboard opening and closing with the viewport-sized canvas, zoom smoothness and frame rate at 3x, how the knit and ink read, the mobile footer slide.
-2. **Delete the stray local files** (untracked, not in git): `public/assets/models/shirt-V3.glb` (8 MB CLO Thick reference), `shirt-V5.glb` (abandoned export), `_incoming/shirt-V3-thick.glb` (a duplicate of V3).
-3. **KTX2** when real textures ship: UASTC for normal maps, ETC1S only for colour. Vendor `KTX2Loader` + transcoder from `three@0.187.0`.
-4. **Bundle** if load time still matters: one tree-shaken file instead of 13 requests (0.89 MB today).
+1. **Real-phone pass** (headless can't judge it): the keyboard opening and closing with the viewport-sized canvas, zoom smoothness and frame rate at 3x, how the knit and ink read, the mobile footer slide, and the turn (that a sideways swipe isn't swallowed by the browser, how the drag and the swing-back feel).
+2. **Physics, the endgame: a responsive shirt.** Next step: turn the solver's targets instead of the rigid group, so the loose cloth lags and sways behind the drag, then re-tune `CLOTH` and the softness map without bringing the armpit buckling back. Notes and the old sandbox's numbers: `docs/3d-shirt.md`, "Motion notes".
+3. **Delete the stray local files** (untracked, not in git): `public/assets/models/shirt-V3.glb` (8 MB CLO Thick reference), `shirt-V5.glb` (abandoned export), `_incoming/shirt-V3-thick.glb` (a duplicate of V3).
+4. **KTX2** when real textures ship: UASTC for normal maps, ETC1S only for colour. Vendor `KTX2Loader` + transcoder from `three@0.187.0`.
+5. **Bundle** if load time still matters: one tree-shaken file instead of 13 requests (0.89 MB today).
 
 ## Superseded ideas (don't revive without asking Quincey)
 
