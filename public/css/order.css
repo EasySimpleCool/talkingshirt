@@ -2,7 +2,7 @@
    WebGL canvas in the same wrapper box, and once the intro ends the chest <input> goes invisible — it
    stays the keyboard/caret source of truth while the word is drawn on the shirt. See docs/3d-shirt.md. */
 
-/* The canvas takes the PNG's place in the wrapper and fades/rises exactly as .tshirt-image did. */
+/* The canvas fills the wrapper and fades/rises on the intro, as the flat image used to. */
 .tshirt-canvas {
   width: 100%;
   height: 100%;
@@ -20,12 +20,8 @@
   transform: translateY(0);
 }
 
-/* The PNG is only the fallback: hidden while WebGL runs, shown (with the live page's behaviour) when
-   JS adds .no-webgl because the context couldn't be made. */
-.stage:not(.no-webgl) .tshirt-image {
-  display: none;
-}
-
+/* On WebGL failure JS adds .no-webgl: there is no PNG now, so the dead canvas is hidden and the chest
+   input (below) stays visible, so the word can still be typed and ordered. */
 .stage.no-webgl .tshirt-canvas {
   display: none;
 }

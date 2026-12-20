@@ -18,11 +18,16 @@ const PRINT_W = 0.20; // the print box on the model, metres
 // invisible input: the chest row 27% down, the print box 22% of the width.
 const CHEST_FROM_TOP_SCREEN = 0.27;
 const PRINT_FRACTION = 0.22;
+// Max render-buffer side (device px). The canvas is a square that CSS scales through the zoom (like the
+// PNG); the buffer is re-rasterised only when the zoom settles, so this caps the zoomed-in close-up's
+// sharpness and the one-off cost. Tuning constant — raise for a crisper close-up on big screens.
+const RENDER_CAP = 2048;
 
-// Builds the shirt in `canvas`, sized to `wrapper` (the square that animates with the zoom). Returns
-// { ready, setText, requestRender }. `onError` is called if WebGL isn't available or the model fails,
-// so the page can fall back to the PNG.
-export function createShirtView(canvas, wrapper, { onError } = {}) {
+// Builds the shirt in `canvas` (a square the CSS zoom scales, like the PNG it replaces). Returns
+// { ready, setText, requestRender, refresh } — call refresh() when the zoom settles to re-rasterise at
+// the new size. `onError` is called if WebGL isn't available or the model fails, so the page can fall
+// back to the PNG.
+export function createShirtView(canvas, { onError } = {}) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -30,8 +35,7 @@ export function createShirtView(canvas, wrapper, { onError } = {}) {
     onError?.(e);
     return { ready: Promise.reject(e), setText() {}, requestRender() {} };
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping; // pixelRatio stays 1; refresh() folds DPR into the buffer size
   canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
   canvas.addEventListener("webglcontextrestored", () => requestRender());
 
@@ -44,7 +48,7 @@ export function createShirtView(canvas, wrapper, { onError } = {}) {
 
   const camera = new THREE.PerspectiveCamera(25, 1, 0.05, 20);
 
-  // Render once per frame, only when something changed (text, caret blink, a zoom step).
+  // Render once per frame, only when something changed (text, caret blink, a settled zoom).
   let raf = 0;
   const requestRender = () => {
     raf ||= requestAnimationFrame(() => { raf = 0; renderer.render(scene, camera); });
@@ -90,23 +94,28 @@ export function createShirtView(canvas, wrapper, { onError } = {}) {
     draw();
   };
 
-  // Frame the shirt in the square canvas: print box = PRINT_FRACTION of the width, chest row
-  // CHEST_FROM_TOP_SCREEN down. Recomputed on every resize so the zoom (the wrapper animating its size)
-  // scales the shirt exactly as it scaled the PNG.
-  let chestY = 0, chestZ = 0, framed = "";
-  const frame = () => {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h || `${w}x${h}` === framed) return;
-    framed = `${w}x${h}`;
-    renderer.setSize(w, h, false);
-    const aspect = w / h;
-    camera.aspect = aspect;
+  // Frame the shirt once: the print box is PRINT_FRACTION of the (square) view and the chest row sits
+  // CHEST_FROM_TOP_SCREEN down. Both are ratios, independent of pixel size, so this one framing holds at
+  // every zoom step — the canvas is a square that CSS scales through the zoom exactly as it scaled the PNG.
+  let chestY = 0, chestZ = 0;
+  const setupCamera = () => {
+    camera.aspect = 1; // the canvas is square (order.css)
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const dist = PRINT_W / (PRINT_FRACTION * 2) / (t * aspect);
+    const dist = PRINT_W / (PRINT_FRACTION * 2) / t;
     camera.position.set(0, chestY, chestZ + dist);
     camera.lookAt(0, chestY, chestZ);
-    camera.setViewOffset(w, h, 0, (0.5 - CHEST_FROM_TOP_SCREEN) * h, w, h); // slide the chest up to 0.27
+    camera.setViewOffset(1, 1, 0, 0.5 - CHEST_FROM_TOP_SCREEN, 1, 1); // slide the chest up to 0.27
     camera.updateProjectionMatrix();
+  };
+
+  // Match the buffer's resolution to the canvas's current on-screen size (capped, DPR folded in), then
+  // render. Called at load, when the zoom settles (order.html) and on resize — never during the zoom,
+  // where CSS scales the last frame. Only the resolution follows the size; the framing above is fixed.
+  let bufferPx = 0;
+  const refresh = () => {
+    const side = Math.min(Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2)), RENDER_CAP);
+    if (!side) return;
+    if (side !== bufferPx) { bufferPx = side; renderer.setSize(side, side, false); }
     requestRender();
   };
 
@@ -125,12 +134,12 @@ export function createShirtView(canvas, wrapper, { onError } = {}) {
       new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false }),
     ));
 
-    new ResizeObserver(frame).observe(wrapper); // the wrapper animates its size through the zoom
-    addEventListener("resize", frame);
-    frame();
+    setupCamera();
+    addEventListener("resize", refresh);
+    refresh();
     await document.fonts.load("700 64px Inter").catch(() => {});
     draw();
   })().catch((e) => { onError?.(e); throw e; });
 
-  return { ready, setText, requestRender };
+  return { ready, setText, requestRender, refresh };
 }

@@ -26,10 +26,11 @@ html {
   touch-action: manipulation;
 }
 
-/* Body reserves space for the fixed header always, and for the fixed
-   footer only in preview (.is-zoomed-out: the field lost focus holding
-   3+ characters, see the pattern on the input). padding-bottom transitions on the same drawer timing as
-   the footer slide so the stage-shrink and footer-slide stay in sync.
+/* Body reserves space for the fixed header and footer only in preview
+   (.is-zoomed-out: the field lost focus holding 3+ characters, see the
+   pattern on the input) — edit and the intro are chrome-free, which also
+   hands the shirt the header's height back. padding transitions on the same drawer timing as
+   the header/footer slides so the stage-resize and the slides stay in sync.
    Body is pinned to the visual viewport (--vv-* set by JS) so the mobile
    keyboard can't scroll the page away; the transform also makes body
    the containing block for the fixed header, footer and About panel,
@@ -43,17 +44,19 @@ body {
   width: 100%;
   height: var(--vv-height, 100%);
   transform: translateY(var(--vv-top, 0px));
-  padding-top: var(--comp-section-md-height);
+  padding-top: 0;
   padding-bottom: 0;
   box-sizing: border-box;
   /* No transform transition: the browser's own viewport shift is instant,
      so following it late is what made the header jump. */
   transition:
+    padding-top var(--output-motion-duration-base) var(--motion-ease-out),
     padding-bottom var(--output-motion-duration-base) var(--motion-ease-out),
     height var(--output-motion-duration-base) var(--motion-ease-out);
 }
 
 body:has(.stage.is-zoomed-out) {
+  padding-top: var(--comp-section-md-height);
   padding-bottom: var(--comp-section-md-height);
 }
 
@@ -441,6 +444,27 @@ body:has(.stage.is-zoomed-out) {
   visibility: visible;
   transition-delay: 0s;
   pointer-events: auto;
+}
+
+/* ----------------------------- Header drawer ----------------------------
+   The header drops in from the top only in preview, mirroring the footer:
+   edit and the intro are chrome-free so the typing is the whole page. The
+   header is a fixed top:0 bar, so its own translateY slides it while the
+   body's padding-top (above) reserves/releases the stage's space in step.
+   visibility keeps the logo and About toggle out of the Tab order while
+   parked; hiding waits for the slide so the exit plays out first. */
+.header--fixed {
+  transform: translateY(-100%);
+  visibility: hidden;
+  transition:
+    transform var(--output-motion-duration-base) var(--motion-ease-out),
+    visibility 0s linear var(--output-motion-duration-base);
+}
+
+body:has(.stage.is-zoomed-out) .header--fixed {
+  transform: translateY(0);
+  visibility: visible;
+  transition-delay: 0s;
 }
 
 .about-toggle:checked ~ .order-form .stage,

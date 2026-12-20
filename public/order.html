@@ -78,9 +78,8 @@
 
         // The 3D shirt. It renders the typed word and a caret; the input above stays the keyboard and
         // caret source of truth (invisible once the intro ends, see order.css). On WebGL failure the
-        // stage falls back to the PNG with the input visible, like the live page.
-        const wrapper = document.querySelector(".tshirt-wrapper");
-        const view = createShirtView(document.querySelector(".tshirt-canvas"), wrapper, {
+        // stage adds .no-webgl and the input stays visible, so the word can still be typed and ordered.
+        const view = createShirtView(document.querySelector(".tshirt-canvas"), {
           onError: () => stage.classList.add("no-webgl"),
         });
         view.ready.catch(() => {}); // onError already set the fallback
@@ -145,7 +144,8 @@
           stage.classList.toggle("is-zoomed-out", on);
           stage.classList.add("is-zooming");
           clearTimeout(zooming);
-          zooming = setTimeout(() => stage.classList.remove("is-zooming"), zoomMs);
+          // CSS scales the last-rendered buffer through the zoom (like the PNG); re-rasterise once it lands.
+          zooming = setTimeout(() => { stage.classList.remove("is-zooming"); view.refresh(); }, zoomMs);
           syncShirt();
         };
         input.addEventListener("focus", () => preview(false));
@@ -243,6 +243,7 @@
         });
         addEventListener("pageshow", () => { ordering = false; });
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          await view.ready.catch(() => {}); // same shirt-ready gate, then snap straight to the end state
           stage.classList.add("intro-deleting", "intro-done");
           if (desktop) input.focus({ preventScroll: true });
           input.placeholder = label();
@@ -255,6 +256,10 @@
         await sleep(100);
         for (let i = 1; i <= phrase.length; i++) { input.value = phrase.slice(0, i); await sleep(charMs); }
         await sleep(500);
+        // Hold the shirt reveal until it has loaded + rendered its first frame — the ~2s intro covers the
+        // load on normal links; a slow one soft-holds here on the typed phrase instead of revealing an
+        // empty canvas. No %-loader (docs/3d-shirt.md). WebGL failure falls through to the visible input.
+        await view.ready.catch(() => {});
         stage.classList.add("intro-deleting");
         for (let i = phrase.length - 1; i >= 0; i--) { input.value = phrase.slice(0, i); await sleep(charMs); }
         // Focus and set the final text while still transparent, so
@@ -370,15 +375,10 @@
       <div class="stage" data-section="md">
         <div class="tshirt-container">
           <div class="tshirt-wrapper">
-            <!-- The WebGL shirt (order-shirt.js) fills the wrapper's square and is framed so the chest
-                 print lands where the PNG's chest guide did (--chest-* in landing.css). The PNG stays as
-                 the no-WebGL fallback. -->
+            <!-- The WebGL shirt (order-shirt.js) fills the wrapper's square, framed so the chest print
+                 lands at the --chest-* coords in landing.css. No PNG: if WebGL fails the stage adds
+                 .no-webgl and the chest input stays visible so the word can still be typed and ordered. -->
             <canvas class="tshirt-canvas" aria-hidden="true"></canvas>
-            <img
-              src="/assets/images/tshirt.png"
-              alt="Black T-shirt"
-              class="tshirt-image"
-            />
             <label class="chest-text-container">
               <span class="visually-hidden">Shirt text</span>
               <input
