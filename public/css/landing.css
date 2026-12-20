@@ -119,8 +119,8 @@ body:has(.stage.is-zoomed-out) {
 /* --------------------------- T-shirt rise --------------------------
    The container's position is fixed throughout the intro so the chest
    input (nested inside it) stays visible from the first keystroke.
-   Only the <img> fades + rises when JS adds .intro-deleting at the
-   start of the delete phase. Translated by --chest-top (not -50%) so
+   Only the shirt (.tshirt-frame, .tshirt-canvas) fades + rises when JS
+   adds .intro-deleting at the start of the delete phase. Translated by --chest-top (not -50%) so
    the shirt's chest row sits on `top` whatever the width: on stage
    centre zoomed in, and zoomed out dropped above centre by the chest's
    height over the shirt's centre, which centres the square instead. The
@@ -151,22 +151,40 @@ body:has(.stage.is-zoomed-out) {
   height: 100%;
 }
 
-/* The WebGL shirt (order-shirt.js) fills the wrapper and fades/rises on the intro, as the flat PNG used to. */
-.tshirt-canvas {
+/* The shirt's square: an empty box that says where the whole shirt sits. It rides the container's zoom
+   and rises on the intro, as the flat PNG used to; the canvas below follows it (order-shirt.js). */
+.tshirt-frame {
   width: 100%;
   height: 100%;
-  display: block;
-  opacity: 0;
+  pointer-events: none;
   transform: translateY(10%);
-  transition:
-    transform var(--output-motion-duration-slow) var(--motion-ease-out),
-    opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear);
+  transition: transform var(--output-motion-duration-slow) var(--motion-ease-out);
+}
+
+.stage.intro-deleting .tshirt-frame,
+.stage.intro-done .tshirt-frame {
+  transform: translateY(0);
+}
+
+/* The WebGL shirt: a layer the size of the screen that draws only the part of the shirt it covers, so the
+   shirt is always at the screen's resolution instead of one picture stretched by the zoom. Sized from the
+   viewport (lvh ignores the keyboard and the browser bars), not the stage, so its buffer isn't rebuilt
+   while the keyboard moves; the stage clips it. It only fades; the frame above does the moving. */
+.tshirt-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear);
 }
 
 .stage.intro-deleting .tshirt-canvas,
 .stage.intro-done .tshirt-canvas {
   opacity: 1;
-  transform: translateY(0);
 }
 
 /* On WebGL failure JS adds .no-webgl: there is no PNG now, so the dead canvas is hidden and the chest
@@ -312,6 +330,19 @@ body:has(.stage.is-zoomed-out) {
   -webkit-text-fill-color: transparent;
 }
 
+/* The fallback: with no shirt behind it the word sits on the page, so it takes the page's text colour,
+   not the print's white. */
+.stage.no-webgl .chest-text {
+  color: var(--output-color-fg);
+  -webkit-text-fill-color: var(--output-color-fg);
+  caret-color: var(--output-color-fg);
+}
+
+.stage.no-webgl .chest-text::placeholder {
+  color: color-mix(in srgb, var(--output-color-fg) var(--placeholder-mix), transparent);
+  -webkit-text-fill-color: color-mix(in srgb, var(--output-color-fg) var(--placeholder-mix), transparent);
+}
+
 /* Desktop (mouse/trackpad, same test as the placeholder copy): the print
    box is up to 800px wide, and zoomed out the whole square shrinks to
    that same width. --chest-box is capped so the zoomed-out square still
@@ -334,6 +365,7 @@ body:has(.stage.is-zoomed-out) {
    the stage to .intro-done immediately. */
 @media (prefers-reduced-motion: reduce) {
   .tshirt-canvas,
+  .tshirt-frame,
   .chest-text,
   .tshirt-container {
     transition: none;

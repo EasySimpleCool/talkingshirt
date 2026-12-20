@@ -1,5 +1,15 @@
-// Pure text helpers for the shirt's drawn word, kept free of the three.js import so the tests can run
-// them in Node (order-shirt.js does the drawing). See scripts/order-shirt.test.js.
+// Pure helpers for the shirt's drawn word and its camera, kept free of the three.js import so the tests
+// can run them in Node (order-shirt.js does the drawing). See scripts/order-shirt.test.js.
+
+// The camera's view offset when the canvas shows only part of the shirt. The camera frames the whole shirt
+// in a square with the chest at its centre; `frame` is where the page wants that square (the chest row
+// `chestFromTop` of the way down it) and `canvas` is the box actually drawn, both as page rects in CSS px.
+// Returns the arguments for three's camera.setViewOffset, so the canvas draws just its own window of the
+// shirt, at its own resolution, wherever the frame goes.
+export function viewOffset(frame, canvas, chestFromTop) {
+  const side = frame.width;
+  return [side, side, canvas.x - frame.x, canvas.y - frame.y + (0.5 - chestFromTop) * side, canvas.width, canvas.height];
+}
 
 // The caret x within the text canvas: the word is centred, so start at its left edge and advance by the
 // width of the text before the caret. `measure` is a width function (ctx.measureText(s).width). shortcut:

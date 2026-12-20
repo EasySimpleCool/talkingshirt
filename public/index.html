@@ -86,6 +86,7 @@
         // caret source of truth (invisible once the intro ends, see landing.css). On WebGL failure the
         // stage adds .no-webgl and the input stays visible, so the word can still be typed and ordered.
         const view = createShirtView(document.querySelector(".tshirt-canvas"), {
+          frame: document.querySelector(".tshirt-frame"),
           onError: () => stage.classList.add("no-webgl"),
         });
         view.ready.catch(() => {}); // onError already set the fallback
@@ -160,8 +161,7 @@
           stage.classList.toggle("is-zoomed-out", on);
           stage.classList.add("is-zooming");
           clearTimeout(zooming);
-          // CSS scales the last-rendered buffer through the zoom (like the PNG); re-rasterise once it lands.
-          zooming = setTimeout(() => { stage.classList.remove("is-zooming"); view.refresh(); }, zoomMs);
+          zooming = setTimeout(() => stage.classList.remove("is-zooming"), zoomMs);
           syncShirt();
         };
         input.addEventListener("focus", () => preview(false));
@@ -389,12 +389,16 @@
       action="/api/create-checkout"
     >
       <div class="stage" data-section="md">
+        <!-- The WebGL shirt (order-shirt.js): a viewport-sized layer that draws its window of the shirt
+             at the screen's resolution, wherever .tshirt-frame below puts the shirt's square. If WebGL
+             fails the stage adds .no-webgl and the chest input stays visible, so the word can still be
+             typed and ordered. -->
+        <canvas class="tshirt-canvas" aria-hidden="true"></canvas>
         <div class="tshirt-container">
           <div class="tshirt-wrapper">
-            <!-- The WebGL shirt (order-shirt.js) fills the wrapper's square, framed so the chest print
-                 lands at the --chest-* coords in landing.css. No PNG: if WebGL fails the stage adds
-                 .no-webgl and the chest input stays visible so the word can still be typed and ordered. -->
-            <canvas class="tshirt-canvas" aria-hidden="true"></canvas>
+            <!-- Where the whole shirt sits: an empty square that CSS zooms and raises (landing.css).
+                 The canvas follows it, so the chest print lands at the --chest-* coords. -->
+            <div class="tshirt-frame"></div>
             <label class="chest-text-container">
               <span class="visually-hidden">Shirt text</span>
               <input

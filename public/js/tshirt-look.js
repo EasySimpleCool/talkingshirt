@@ -23,17 +23,76 @@ const KNIT = {
 };
 const TILE_W_MM = 18, TILE_H_MM = 18; // tile size on the shirt (chosen on a real screen; coarser than real so it doesn't shimmer)
 const NORMAL_SCALE = 1; // the map's true relief — more reads as noise on matte black
+// The smaller copies of the tile the GPU reads when the knit is small on screen (mip levels) are built
+// here, not by the GPU. A tile has about 18 stitch columns with sharp-edged stitches; the GPU's plain
+// halving keeps detail finer than the screen can draw, which broke up into zigzag patches that changed
+// from triangle to triangle. Each level here is blurred first (KNIT_MIP_BLUR, in that level's own
+// texels), so only detail the screen can draw survives, and levels past KNIT_MIP_LEVELS (32 px and under,
+// too small to hold the columns at all) are flat. The knit then just fades out as it gets small (zoomed
+// out, or cloth seen edge-on) instead of turning to noise.
+const KNIT_MIP_BLUR = 1;
+const KNIT_MIP_LEVELS = 3; // the 256, 128 and 64 px levels keep relief
+const FLAT_NORMAL = "rgb(128, 128, 255)"; // a normal map's "no relief" colour
 
 let texLoader;
 const knitTiles = {};
 const knitLoads = [];
+
+// RGB pixels (Float32, 3 per pixel) blurred with a Gaussian that wraps at the edges, so the tile still tiles.
+function blurWrapped(rgb, w, h, sigma) {
+  const r = Math.ceil(sigma * 3);
+  const kernel = Float32Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * sigma * sigma)));
+  const total = kernel.reduce((a, b) => a + b);
+  const pass = (from, dx, dy) => {
+    const to = new Float32Array(from.length);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let k = -r; k <= r; k++) {
+      const s = (((y + k * dy) % h + h) % h * w + ((x + k * dx) % w + w) % w) * 3, d = (y * w + x) * 3, f = kernel[k + r] / total;
+      to[d] += from[s] * f; to[d + 1] += from[s + 1] * f; to[d + 2] += from[s + 2] * f;
+    }
+    return to;
+  };
+  return pass(pass(rgb, 1, 0), 0, 1);
+}
+
+// The tile's mip chain (see KNIT_MIP_BLUR). Expects a power-of-two tile.
+function knitMips(image) {
+  const { width: w, height: h } = image;
+  const canvas = (cw, ch) => Object.assign(document.createElement("canvas"), { width: cw, height: ch });
+  const read = canvas(w, h).getContext("2d", { willReadFrequently: true });
+  read.drawImage(image, 0, 0);
+  const rgba = read.getImageData(0, 0, w, h).data;
+  const rgb = Float32Array.from({ length: w * h * 3 }, (_, i) => rgba[(i / 3 | 0) * 4 + i % 3]);
+  const mips = [];
+  for (let level = 0; ; level++) {
+    const mw = Math.max(1, w >> level), mh = Math.max(1, h >> level), step = 1 << level;
+    const mip = canvas(mw, mh), g = mip.getContext("2d");
+    if (level < KNIT_MIP_LEVELS) {
+      const soft = blurWrapped(rgb, w, h, KNIT_MIP_BLUR * step);
+      const out = g.createImageData(mw, mh);
+      out.data.fill(255);
+      for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) for (let c = 0; c < 3; c++) {
+        let sum = 0; // each texel is the average of the block of the blurred tile it covers
+        for (let by = 0; by < step; by++) for (let bx = 0; bx < step; bx++) sum += soft[((y * step + by) * w + x * step + bx) * 3 + c];
+        out.data[(y * mw + x) * 4 + c] = sum / (step * step);
+      }
+      g.putImageData(out, 0, 0);
+    } else {
+      g.fillStyle = FLAT_NORMAL;
+      g.fillRect(0, 0, mw, mh);
+    }
+    mips.push(mip);
+    if (mw === 1 && mh === 1) return mips;
+  }
+}
 
 function knitNormal(url) {
   if (knitTiles[url]) return knitTiles[url];
   texLoader ??= new THREE.TextureLoader();
   let settle;
   knitLoads.push(new Promise((r) => (settle = r)));
-  const tex = texLoader.load(url, settle, undefined, settle); // settle the gate on load or error either way
+  const loaded = (tex) => { tex.mipmaps = knitMips(tex.image); tex.needsUpdate = true; settle(); };
+  const tex = texLoader.load(url, loaded, undefined, settle); // settle the gate on load or error either way
+  tex.generateMipmaps = false; // knitMips supplies them
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.NoColorSpace; // a normal map is data, not colour
   tex.anisotropy = 1; // chosen on a real screen; higher just sharpened the shimmer

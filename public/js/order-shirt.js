@@ -15,7 +15,7 @@ import { createCloth } from "/js/cloth.js";
 import { joinSeams, seamProblems, syncRender } from "/js/clo-shirt.js";
 import { thickenShirt } from "/js/shirt-thickness.js";
 import { smoothShirt } from "/js/shirt-shell.js";
-import { caretX } from "/js/order-text.js";
+import { caretX, viewOffset } from "/js/order-text.js";
 
 const CHEST_FROM_TOP = 0.24; // the chest row, as a fraction of the shirt's height (where the decal sits)
 const PRINT_W = 0.20; // the print box on the model, metres
@@ -23,10 +23,11 @@ const PRINT_W = 0.20; // the print box on the model, metres
 // invisible input: the chest row 27% down, the print box 22% of the width.
 const CHEST_FROM_TOP_SCREEN = 0.27;
 const PRINT_FRACTION = 0.22;
-// Max render-buffer side (device px). The canvas is a square that CSS scales through the zoom (like the
-// PNG); the buffer is re-rasterised only when the zoom settles, so this caps the zoomed-in close-up's
-// sharpness and the one-off cost. Tuning constant — raise for a crisper close-up on big screens.
-const RENDER_CAP = 2048;
+// Max render-buffer area (device px). The canvas covers the viewport and draws only its own window of the
+// shirt, so the buffer is normally the screen's real resolution; this only bites on very big screens,
+// where the render is scaled down to fit. Tuning constant: raise for a crisper shirt on 4K+ monitors.
+const PIXEL_BUDGET = 6e6;
+const FOLLOW_STILL = 10; // frames the shirt's frame must hold still before the follow loop stops
 // Very subtle cloth: barely any gravity, heavily damped, so the shirt relaxes into a soft drape and then
 // stops. Tunable live via order.html's ?tune panel (physics group); bake the chosen values here.
 const CLOTH = { gravity: 0.3, damping: 20, attachSoft: 8e-4, bend: 5e-3 }; // very gentle: near-zero gravity + tight attach so the sides can't buckle
@@ -37,19 +38,20 @@ const CURSOR_LIGHT = 0.6; // desktop: strength of a light that follows the curso
 const CURSOR_STANDOFF = 1.0; // metres in front of the chest; further back = a gentler, broader highlight
 const THICKNESS = 0.002, RIM_SEGMENTS = 6; // CLO "Thick" in code: 2 mm inner layer + a rounded rim (matches CLO's Resolution)
 
-// Builds the shirt in `canvas` (a square the CSS zoom scales, like the PNG it replaces). Returns
-// { ready, setText, requestRender, refresh } — call refresh() when the zoom settles to re-rasterise at
-// the new size. `onError` is called if WebGL isn't available or the model fails, so the page can fall
-// back to the PNG.
-export function createShirtView(canvas, { onError } = {}) {
+// Draws the shirt in `canvas`, a viewport-sized layer behind the page's shirt box. `frame` is the element
+// whose square box says where the whole shirt sits (CSS moves and scales it: the zoom, the intro rise);
+// the canvas draws just its own window of that square at the screen's resolution, and redraws every frame
+// the square moves. Returns { ready, setText, requestRender }. `onError` is called if WebGL isn't
+// available or the model fails, so the page can fall back to the plain input.
+export function createShirtView(canvas, { frame, onError } = {}) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch (e) {
     onError?.(e);
-    return { ready: Promise.reject(e), setText() {}, requestRender() {}, refresh() {}, setOptions() {}, resettle() {}, setCursorLight() {} };
+    return { ready: Promise.reject(e), setText() {}, requestRender() {}, setOptions() {}, resettle() {}, setCursorLight() {} };
   }
-  renderer.toneMapping = THREE.NeutralToneMapping; // pixelRatio stays 1; refresh() folds DPR into the buffer size
+  renderer.toneMapping = THREE.NeutralToneMapping; // pixelRatio stays 1; syncView() folds DPR into the buffer size
   canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
   canvas.addEventListener("webglcontextrestored", () => requestRender());
 
@@ -72,14 +74,41 @@ export function createShirtView(canvas, { onError } = {}) {
     requestRender();
   };
 
-  // Render once per frame, only when something changed (text, caret blink, a settled zoom). While the
-  // settle loop is running it owns rendering, so this is a no-op then.
-  let running = false;
-  let raf = 0;
-  const requestRender = () => {
-    if (running) return;
-    raf ||= requestAnimationFrame(() => { raf = 0; renderer.render(scene, camera); });
+  // Point the camera at the canvas's window of the shirt square, and size the buffer to the canvas at
+  // the screen's resolution (within PIXEL_BUDGET). Returns true if anything changed since the last call.
+  let view = "";
+  const syncView = () => {
+    const f = frame.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+    if (!f.width || !c.width || !c.height) return false;
+    const scale = Math.min(devicePixelRatio, Math.sqrt(PIXEL_BUDGET / (c.width * c.height)));
+    const w = Math.round(c.width * scale), h = Math.round(c.height * scale);
+    const offset = viewOffset(f, c, CHEST_FROM_TOP_SCREEN);
+    const next = [w, h, ...offset].join();
+    if (next === view) return false;
+    view = next;
+    if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
+    camera.setViewOffset(...offset); // also rebuilds the projection
+    return true;
   };
+
+  // One loop draws everything, and only runs while there is something to draw: the cloth settling, the
+  // shirt's frame moving (follow), or a one-off change (requestRender: text, caret blink, cursor light).
+  // A still shirt costs nothing.
+  let looping = false, settling = false, dirty = false, still = FOLLOW_STILL;
+  const tick = (now) => {
+    const stepped = settling;
+    if (settling) stepCloth(now);
+    still = syncView() ? 0 : still + 1;
+    if (stepped || dirty || still === 0) { dirty = false; renderer.render(scene, camera); }
+    if (settling || still < FOLLOW_STILL) requestAnimationFrame(tick);
+    else looping = false;
+  };
+  const wake = () => { if (!looping) { looping = true; requestAnimationFrame(tick); } };
+  const requestRender = () => { dirty = true; wake(); };
+  // Keep redrawing while the frame moves (a CSS zoom, the intro rise, the keyboard), then stop.
+  const follow = () => { still = 0; wake(); };
+  // A size change is known after layout, in the same frame it paints: draw now so the shirt never lags it.
+  const resized = () => { if (syncView()) renderer.render(scene, camera); follow(); };
 
   // The text canvas, drawn onto the chest decal. 8em across the print box, like the page's chest text.
   const cv = Object.assign(document.createElement("canvas"), { width: 2048, height: 512 });
@@ -121,37 +150,21 @@ export function createShirtView(canvas, { onError } = {}) {
     draw();
   };
 
-  // Frame the shirt once: the print box is PRINT_FRACTION of the (square) view and the chest row sits
-  // CHEST_FROM_TOP_SCREEN down. Both are ratios, independent of pixel size, so this one framing holds at
-  // every zoom step — the canvas is a square that CSS scales through the zoom exactly as it scaled the PNG.
+  // Frame the whole shirt once, in a square: the print box is PRINT_FRACTION of its width and the chest
+  // sits on its centre. Both are ratios, so this one framing holds at every zoom step; syncView() then
+  // picks the canvas's window of that square (and slides the chest up to CHEST_FROM_TOP_SCREEN).
   let chestY = 0, chestZ = 0;
   const setupCamera = () => {
-    camera.aspect = 1; // the canvas is square (landing.css)
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const dist = PRINT_W / (PRINT_FRACTION * 2) / t;
     camera.position.set(0, chestY, chestZ + dist);
     camera.lookAt(0, chestY, chestZ);
-    camera.setViewOffset(1, 1, 0, 0.5 - CHEST_FROM_TOP_SCREEN, 1, 1); // slide the chest up to 0.27
-    camera.updateProjectionMatrix();
   };
 
-  // Match the buffer's resolution to the canvas's current on-screen size (capped, DPR folded in), then
-  // render. Called at load, when the zoom settles (order.html) and on resize — never during the zoom,
-  // where CSS scales the last frame. Only the resolution follows the size; the framing above is fixed.
-  let bufferPx = 0;
-  const refresh = () => {
-    const side = Math.min(Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2)), RENDER_CAP);
-    if (!side) return;
-    if (side !== bufferPx) { bufferPx = side; renderer.setSize(side, side, false); }
-    requestRender();
-  };
-
-  // The settle loop: steps the cloth toward its rest drape under gentle gravity, copies it onto the render
-  // mesh and renders. It stops itself once the shirt stops moving, handing back to on-demand rendering so a
-  // settled shirt costs nothing. resettle() restarts it (the ?tune panel uses it to show a changed setting).
+  // One settle step: moves the cloth toward its rest drape under gentle gravity and copies it onto the
+  // render mesh (tick draws it). Settling ends once the shirt stops moving, so a settled shirt costs nothing.
   let cloth, rest, sim, geo, pos, thick, prevX, stillFrames = 0, settleFrames = 0, lastT = 0;
-  const loop = (now) => {
-    if (!running) return;
+  const stepCloth = (now) => {
     const dt = Math.min(1 / 30, Math.max(1 / 120, (now - lastT) / 1000));
     lastT = now;
     prevX.set(cloth.x);
@@ -161,15 +174,13 @@ export function createShirtView(canvas, { onError } = {}) {
     syncRender(cloth.x, sim.map, pos.array);
     pos.needsUpdate = true;
     thick.update(); // crack-free outer normals + rebuild the inner layer and rim from the moved surface
-    renderer.render(scene, camera);
     stillFrames = maxd < SETTLE_EPS ? stillFrames + 1 : 0;
-    if (stillFrames > 20 || ++settleFrames > SETTLE_MAX_FRAMES) { running = false; return; } // rest, or give up
-    requestAnimationFrame(loop);
+    if (stillFrames > 20 || ++settleFrames > SETTLE_MAX_FRAMES) settling = false; // at rest, or give up
   };
   const settle = () => {
-    if (running || !cloth) return;
-    running = true; stillFrames = 0; settleFrames = 0; lastT = performance.now();
-    requestAnimationFrame(loop);
+    if (settling || !cloth) return;
+    settling = true; stillFrames = 0; settleFrames = 0; lastT = performance.now();
+    wake();
   };
 
   const ready = (async () => {
@@ -252,18 +263,24 @@ export function createShirtView(canvas, { onError } = {}) {
     scene.add(decal);
 
     setupCamera();
-    addEventListener("resize", refresh);
+    // Follow the shirt's frame wherever CSS takes it. Transitions cover the zoom, the intro rise and the
+    // header/footer drawers; the observer covers a jump with no transition (reduced motion, a resize).
+    for (const type of ["transitionrun", "transitionstart"]) document.addEventListener(type, follow);
+    for (const target of [window, visualViewport]) for (const type of ["resize", "scroll"]) target?.addEventListener(type, follow);
+    const sizes = new ResizeObserver(resized);
+    sizes.observe(frame);
+    sizes.observe(canvas);
     cursorLight.position.set(0, chestY + 0.3, chestZ + CURSOR_STANDOFF); // front-top until the cursor moves it
     if (matchMedia("(hover: hover) and (pointer: fine)").matches) addEventListener("pointermove", moveCursorLight);
     await knitLoaded(); // the knit normal maps, so the reveal paints with the texture already on
-    refresh();
+    requestRender();
     settle(); // relax into the drape; the intro covers it, and it stops once at rest
     await document.fonts.load("700 64px Inter").catch(() => {});
     draw();
   })().catch((e) => { onError?.(e); throw e; });
 
   return {
-    ready, setText, requestRender, refresh,
+    ready, setText, requestRender,
     setOptions: (o) => cloth?.setOptions(o),
     resettle: () => settle(),
     setCursorLight: (i) => { cursorLight.intensity = i; requestRender(); },

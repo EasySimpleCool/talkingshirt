@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { caretX } from "../public/js/order-text.js";
+import { caretX, viewOffset } from "../public/js/order-text.js";
+
+describe("viewOffset", () => {
+  it("shows the whole square, chest 27% down, when the canvas is the frame", () => {
+    // The old setup: the canvas was the 900px square itself, slid down 23% so the centred chest sits at 27%.
+    const square = { x: 0, y: 0, width: 900, height: 900 };
+    const [fullW, fullH, x, y, w, h] = viewOffset(square, square, 0.27);
+    expect([fullW, fullH, x, w, h]).toEqual([900, 900, 0, 900, 900]);
+    expect(y).toBeCloseTo(207); // 0.23 * 900
+  });
+
+  it("draws only the canvas's window of a frame that is bigger than it", () => {
+    // Zoomed in: a 4000px shirt square around a 1000x800 canvas. The chest row (27% down the frame, at
+    // page y = -680 + 1080 = 400) must land on the camera's centre line (y = 2000 of 4000).
+    const frame = { x: -1500, y: -680, width: 4000, height: 4000 };
+    const canvas = { x: 0, y: 0, width: 1000, height: 800 };
+    const [fullW, fullH, x, y, w, h] = viewOffset(frame, canvas, 0.27);
+    expect([fullW, fullH, x, w, h]).toEqual([4000, 4000, 1500, 1000, 800]);
+    expect(y + 400).toBeCloseTo(2000);
+  });
+});
 
 // A fake measurer: every character is 10 wide (like a monospace font), so widths are easy to reason about.
 const mono = (s) => s.length * 10;

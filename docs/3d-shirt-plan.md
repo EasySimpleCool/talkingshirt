@@ -8,7 +8,30 @@ The ordering page's flat PNG shirt becomes a WebGL 3D shirt that is the star of 
 
 ## Done (committed, verified)
 
-- Zoom animates: camera framed once, fixed DPR-capped square buffer scaled by CSS, `refresh()` re-rasterises when the zoom settles (`public/js/order-shirt.js`).
+- Polish pass 1, sharp render + clean knit (2026-12-21). Three causes of the fuzz and the zigzag/"camouflage"
+  patches, all fixed:
+  - **Render at the screen's resolution.** The canvas used to be the whole shirt square (364vw on phones,
+    ~3600px on desktop) with a buffer capped at 2048px and stretched by CSS (about 1.8x on desktop, 2x on
+    phones, and a ~700px frame stretched 5x for the 600ms zoom-in). Now the canvas is a viewport-sized layer
+    in `.stage` (`100% x 100lvh`, so the keyboard never rebuilds its buffer) and an empty `.tshirt-frame`
+    keeps the old square (the zoom, the intro rise). `syncView()` in `order-shirt.js` reads both rects and
+    sets `camera.setViewOffset` (`viewOffset()` in `order-text.js`, unit-tested), so the canvas draws only
+    its window of the shirt at device resolution (`PIXEL_BUDGET` 6e6 px). One rAF loop draws while the cloth
+    settles or the frame moves (`follow()`: transition events + a ResizeObserver) and stops when still, so
+    the zoom is sharp on every frame. `refresh()` and `RENDER_CAP` are gone.
+  - **Smoothing no longer slides vertices sideways.** `smoothShirt()` moved vertices toward their
+    neighbours in all directions, which reshaped triangles away from their UVs (measured: per-triangle
+    stretch went from 0.95–1.07 in the CLO export to 0.62–1.24). The knit then had a different scale and
+    direction in every triangle. Now each vertex moves only along its normal; stretch stays at the export's
+    (0.87–1.07 at p5–p95), the folds still smooth out. Unit-tested (a flat sheet doesn't move).
+  - **Knit mip levels built by hand** (`knitMips()` in `tshirt-look.js`): each level is Gaussian-blurred
+    (wrapping) before downscaling and levels of 32px and under are flat, so the knit fades out where the
+    screen can't draw it instead of aliasing. Result: an even, fine knit in edit on high-DPI screens
+    (~8 px/mm), a faint one on a 1080p desktop (~4 px/mm, where a 1 mm stitch column is only 4px), none in
+    preview. Tile 18 mm / `NORMAL_SCALE` 1 / anisotropy 1 unchanged.
+  - Also: the no-WebGL fallback input was white on the white page since the PNG was removed; it now takes
+    the page's text colour.
+- (Superseded by the entry above) Zoom animates: camera framed once, fixed DPR-capped square buffer scaled by CSS, `refresh()` re-rasterises when the zoom settles (`public/js/order-shirt.js`).
 - Ready-gate, no %-loader: shirt reveal waits on `await view.ready` (`public/order.html`).
 - PNG removed from the 3D page; WebGL failure keeps the DOM `<input>` usable.
 - Chrome only in preview + focused edit mode, in shared `landing.css`.

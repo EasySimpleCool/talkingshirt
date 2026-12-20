@@ -23,16 +23,29 @@ export function smoothShirt(position, index, { iterations = 5, lambda = 0.5, mu 
     const a = map[index[t]], b = map[index[t + 1]], c = map[index[t + 2]];
     adj[a].add(b); adj[a].add(c); adj[b].add(a); adj[b].add(c); adj[c].add(a); adj[c].add(b);
   }
-  const nbr = adj.map((s) => [...s]), tmp = new Float32Array(nW * 3);
+  const nbr = adj.map((s) => [...s]), tmp = new Float32Array(nW * 3), normal = new Float32Array(nW * 3);
+  // Each vertex only moves along its normal (in and out of the surface), never sideways across it.
+  // Sliding sideways reshapes the triangles away from their UVs, which stretched the knit unevenly from
+  // triangle to triangle (wavy stitch lines, patches); the folds being smoothed are all in-and-out anyway.
   const pass = (factor) => {
+    normal.fill(0); // area-weighted vertex normals (left unnormalised; the projection divides by the length)
+    for (let t = 0; t < index.length; t += 3) {
+      const a = map[index[t]] * 3, b = map[index[t + 1]] * 3, c = map[index[t + 2]] * 3;
+      const ux = w[b] - w[a], uy = w[b + 1] - w[a + 1], uz = w[b + 2] - w[a + 2];
+      const vx = w[c] - w[a], vy = w[c + 1] - w[a + 1], vz = w[c + 2] - w[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const i of [a, b, c]) { normal[i] += nx; normal[i + 1] += ny; normal[i + 2] += nz; }
+    }
     for (let v = 0; v < nW; v++) {
       const ns = nbr[v], k = ns.length, v3 = v * 3;
-      if (!k) { tmp[v3] = w[v3]; tmp[v3 + 1] = w[v3 + 1]; tmp[v3 + 2] = w[v3 + 2]; continue; }
+      const nx = normal[v3], ny = normal[v3 + 1], nz = normal[v3 + 2], nn = nx * nx + ny * ny + nz * nz;
+      if (!k || !nn) { tmp[v3] = w[v3]; tmp[v3 + 1] = w[v3 + 1]; tmp[v3 + 2] = w[v3 + 2]; continue; }
       let sx = 0, sy = 0, sz = 0;
       for (const j of ns) { sx += w[j * 3]; sy += w[j * 3 + 1]; sz += w[j * 3 + 2]; }
-      tmp[v3] = w[v3] + factor * (sx / k - w[v3]);
-      tmp[v3 + 1] = w[v3 + 1] + factor * (sy / k - w[v3 + 1]);
-      tmp[v3 + 2] = w[v3 + 2] + factor * (sz / k - w[v3 + 2]);
+      const along = factor * ((sx / k - w[v3]) * nx + (sy / k - w[v3 + 1]) * ny + (sz / k - w[v3 + 2]) * nz) / nn;
+      tmp[v3] = w[v3] + along * nx;
+      tmp[v3 + 1] = w[v3 + 1] + along * ny;
+      tmp[v3 + 2] = w[v3 + 2] + along * nz;
     }
     w.set(tmp);
   };

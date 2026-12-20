@@ -61,4 +61,21 @@ describe("smoothShirt (Taubin)", () => {
     for (let i = 0; i < pos.length; i++) if (Math.abs(pos[i] - before[i]) > 1e-5) moved++;
     expect(moved).toBeGreaterThan(0); // it actually smooths
   });
+
+  it("never slides a vertex across the surface", () => {
+    // A flat sheet with one vertex off-centre: plain smoothing would pull it to the middle, reshaping the
+    // triangles away from their UVs (which stretched the knit unevenly). In-and-out only, it stays put.
+    const flat = Float32Array.from([0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0, 0.5, 0.7, 0]);
+    const pos = Float32Array.from(flat);
+    smoothShirt(pos, Uint16Array.from([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]), { iterations: 5 });
+    for (let i = 0; i < pos.length; i++) expect(pos[i]).toBeCloseTo(flat[i]);
+  });
+
+  it("still flattens a bump", () => {
+    const pos = Float32Array.from([0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0, 1, 1, 0.5]);
+    smoothShirt(pos, Uint16Array.from([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]), { iterations: 5 });
+    expect(pos[14]).toBeLessThan(0.5);
+    expect(pos[12]).toBeCloseTo(1); // and the bump's top stays where it was, sideways
+    expect(pos[13]).toBeCloseTo(1);
+  });
 });
