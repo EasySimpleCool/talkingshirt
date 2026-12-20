@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { token, dressShirt } from "/js/tshirt-look.js";
+import { token, dressShirtScene } from "/js/tshirt-look.js";
 import { caretX } from "/js/order-text.js";
 
 const CHEST_FROM_TOP = 0.24; // the chest row, as a fraction of the shirt's height (where the decal sits)
@@ -121,7 +121,7 @@ export function createShirtView(canvas, { onError } = {}) {
 
   const ready = (async () => {
     const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt.glb");
-    dressShirt(gltf.scene.getObjectByProperty("isMesh", true).material); // colour + sheen from the tokens
+    dressShirtScene(gltf.scene); // colour + sheen from the tokens, on every material (body + collar)
     scene.add(gltf.scene);
     scene.updateMatrixWorld(true);
 

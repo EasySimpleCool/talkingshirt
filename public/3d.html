@@ -97,7 +97,7 @@
       import { OrbitControls } from "three/addons/controls/OrbitControls.js";
       import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";
       import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-      import { token, dressShirt } from "/js/tshirt-look.js";
+      import { token, dressShirtScene } from "/js/tshirt-look.js";
 
       const canvas = document.querySelector("canvas");
       const input = document.querySelector("input");
@@ -160,7 +160,7 @@
       const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt.glb");
       // The file gives the shape, roughness and specular. The colour and a soft sheen (so a black shirt shows
       // its folds instead of going flat) come from the "tshirt" tokens. One material, shared by every piece.
-      try { dressShirt(gltf.scene.getObjectByProperty("isMesh", true).material); } catch (e) { info.textContent = e.message; throw e; }
+      try { dressShirtScene(gltf.scene); } catch (e) { info.textContent = e.message; throw e; }
       scene.add(gltf.scene);
       scene.updateMatrixWorld(true);
 

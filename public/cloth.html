@@ -116,7 +116,7 @@
       import { createCloth } from "/js/cloth.js";
       import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
       import { joinSeams, seamProblems, syncRender } from "/js/clo-shirt.js";
-      import { token, dressShirt } from "/js/tshirt-look.js";
+      import { token, dressShirtScene } from "/js/tshirt-look.js";
 
       const canvas = document.querySelector("canvas");
       const input = document.querySelector("input[type=text]");
@@ -152,7 +152,7 @@
       gltf.scene.updateMatrixWorld(true);
       const pieces = [];
       gltf.scene.traverse((o) => { if (o.isMesh) pieces.push(o); });
-      const geo = mergeGeometries(pieces.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld)));
+      const geo = mergeGeometries(pieces.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld)), true);
       const pos = geo.attributes.position;
       pos.setUsage(THREE.DynamicDrawUsage);
       const sim = joinSeams(pos.array, geo.index.array);
@@ -164,10 +164,10 @@
       const rest = sim.rest; // the solver's rest pose
       const n = rest.length / 3;
       const renderRest = Float32Array.from(pos.array); // the render mesh at rest, for the print
-      const shirt = new THREE.Mesh(geo, pieces[0].material);
+      const shirt = new THREE.Mesh(geo, pieces.map((o) => o.material)); // grouped merge keeps body + collar as separate materials
       // The file gives the shape, roughness and specular. The colour and a soft sheen (so a black shirt shows
       // its folds instead of going flat) come from the "tshirt" tokens.
-      try { dressShirt(shirt.material); } catch (e) { info.textContent = e.message; throw e; }
+      try { dressShirtScene(shirt); } catch (e) { info.textContent = e.message; throw e; }
       shirt.frustumCulled = false; // its bounds change every frame
       scene.add(shirt);
 

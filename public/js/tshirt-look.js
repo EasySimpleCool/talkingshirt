@@ -24,9 +24,22 @@ export function token(name) {
   return getComputedStyle(probe).color;
 }
 
-// Sets the colour and sheen of the shirt's material (the one in the GLB, shared by every piece).
+// Sets the colour and sheen of one of the shirt's materials.
 export function dressShirt(material) {
   material.color.set(token(TOKENS.body));
   Object.assign(material, { sheen: 0.5, sheenRoughness: 0.5 });
   material.sheenColor.set(token(TOKENS.sheen));
+}
+
+// Dresses every material in the loaded shirt. CLO exports the body and the collar rib as two
+// materials, so dressing only the first mesh leaves the collar at its undressed default.
+export function dressShirtScene(root) {
+  const seen = new Set();
+  root.traverse((o) => {
+    for (const m of [].concat(o.material || [])) {
+      if (seen.has(m)) continue;
+      seen.add(m);
+      dressShirt(m);
+    }
+  });
 }

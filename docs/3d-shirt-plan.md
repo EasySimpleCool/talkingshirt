@@ -12,6 +12,7 @@ The ordering page's flat PNG shirt becomes a WebGL 3D shirt that is the star of 
 - Ready-gate, no %-loader: shirt reveal waits on `await view.ready` (`public/order.html`).
 - PNG removed from the 3D page; WebGL failure keeps the DOM `<input>` usable.
 - Chrome only in preview + focused edit mode, in shared `landing.css`.
+- Both materials dressed: `dressShirtScene()` colours every material in the loaded shirt (body + collar), on `order.html` / `3d.html` / `cloth.html`. On `cloth.html` the pieces merge with `useGroups` so the collar survives as its own material (verified headless on `3d.html` + `order.html`).
 
 ## The asset (Quincey, in CLO)
 
@@ -32,15 +33,14 @@ Benchmark (`scripts/model/bench-cloth.mjs`, container CPU): 4.3 ms/frame, but st
 
 ## Next (Claude, in code), in order
 
-1. **Dress both materials** in `tshirt-look.js` / `order-shirt.js` / `3d.html` / `cloth.html` (they currently dress only the first mesh's material, so the collar would stay white). Preserve normal/roughness maps; don't overwrite `.map` / `.normalMap`.
-2. **Tile the knit in code**: with Unified UV, CLO bakes maps into one 2048 atlas over the whole shirt (~1 px/mm), so real-size knit turns to mush. Ship the 11 mm tiles and repeat them on the material with real-world UV scale instead.
-3. **KTX2**: compress textures with gltf-transform. **UASTC for normal maps**, ETC1S only for colour. Vendor `KTX2Loader` + transcoder (and Meshopt/Draco if used) under `public/js/vendor/three/addons/` from `three@0.187.0`.
-4. **Fix the cloth settling** with the new shape (see Current export), then check the bench again.
-5. **Rounded rim** on the 4 open edges (hem, sleeve ends, neckline) so single-layer edges don't look razor-thin.
-6. **Print the word into the fabric UV texture** (decal stays as fallback).
-7. **Minify + lazy-load three.js** (~250 KB off every load).
-8. **Extend the export test** for textures/materials. **Keep the 6,000-point cap** (Quincey, 2026-12-20): the landing page is the only real page and its shirt may get cloth motion later. `/cloth.html` and `/3d.html` are test pages.
-9. **Promotion**: replace `index.html`, delete `tshirt.png` and leftover PNG rules, fold `order.css` into `landing.css`, update `docs/3d-shirt.md` (stale PNG-fallback section). After a real-phone check.
+1. **Tile the knit in code**: with Unified UV, CLO bakes maps into one 2048 atlas over the whole shirt (~1 px/mm), so real-size knit turns to mush. Ship the 11 mm tiles and repeat them on the material with real-world UV scale instead. (Preserve normal/roughness maps when dressing; `dressShirt` must not overwrite `.map` / `.normalMap`.)
+2. **KTX2**: compress textures with gltf-transform. **UASTC for normal maps**, ETC1S only for colour. Vendor `KTX2Loader` + transcoder (and Meshopt/Draco if used) under `public/js/vendor/three/addons/` from `three@0.187.0`.
+3. **Fix the cloth settling** with the new shape (see Current export), then check the bench again.
+4. **Rounded rim** on the 4 open edges (hem, sleeve ends, neckline) so single-layer edges don't look razor-thin.
+5. **Print the word into the fabric UV texture** (decal stays as fallback).
+6. **Minify + lazy-load three.js** (~250 KB off every load).
+7. **Extend the export test** for textures/materials. **Keep the 6,000-point cap** (Quincey, 2026-12-20): the landing page is the only real page and its shirt may get cloth motion later. `/cloth.html` and `/3d.html` are test pages.
+8. **Promotion**: replace `index.html`, delete `tshirt.png` and leftover PNG rules, fold `order.css` into `landing.css`, update `docs/3d-shirt.md` (stale PNG-fallback section). After a real-phone check.
 
 ## Superseded ideas (don't revive without asking Quincey)
 
