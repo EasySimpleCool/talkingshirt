@@ -66,6 +66,7 @@
     </script>
     <script type="module">
       import { createShirtView } from "/js/order-shirt.js";
+      import { tuneKnit } from "/js/tshirt-look.js";
 
       // Intro typewriter: types "Talk some sh*rt" into the chest input,
       // deletes it, raises the shirt, sets the placeholder and focuses
@@ -83,6 +84,46 @@
           onError: () => stage.classList.add("no-webgl"),
         });
         view.ready.catch(() => {}); // onError already set the fallback
+
+        // TEMP tuner (add ?tune to the URL): knit look + the subtle cloth settle, to dial on a real GPU.
+        // Remove this block and bake the chosen values into tshirt-look.js / order-shirt.js.
+        if (new URLSearchParams(location.search).has("tune")) {
+          const panel = document.createElement("div");
+          panel.style.cssText = "position:fixed;top:8px;left:8px;z-index:9999;background:#fff;border:1px solid #ccc;border-radius:8px;padding:10px 12px;font:12px/1.6 system-ui;box-shadow:0 2px 8px rgba(0,0,0,.2)";
+          const group = (name) => { const h = document.createElement("div"); h.textContent = name; h.style.cssText = "font-weight:700;margin:6px 0 2px"; panel.append(h); };
+          const slider = (label, value, min, max, step, onChange) => {
+            const l = document.createElement("label");
+            l.style.cssText = "display:flex;gap:8px;align-items:center";
+            const name = Object.assign(document.createElement("span"), { textContent: label }); name.style.cssText = "width:84px;flex:none";
+            const r = document.createElement("input"); Object.assign(r, { type: "range", min, max, step, value }); r.style.cssText = "width:110px;flex:none";
+            const num = document.createElement("input"); Object.assign(num, { type: "number", min, max, step, value }); num.style.cssText = "width:52px;flex:none";
+            r.addEventListener("input", () => { num.value = r.value; onChange(+r.value); });
+            num.addEventListener("input", () => { r.value = num.value; onChange(+num.value); });
+            l.append(name, r, num);
+            panel.append(l);
+          };
+
+          group("knit");
+          const knit = { tileMM: 18, normalScale: 1, anisotropy: 1 };
+          const applyKnit = () => { tuneKnit(knit); view.requestRender(); };
+          slider("tile mm", knit.tileMM, 4, 40, 0.2, (v) => { knit.tileMM = v; applyKnit(); });
+          slider("relief", knit.normalScale, 0, 4, 0.1, (v) => { knit.normalScale = v; applyKnit(); });
+          slider("sharpness", knit.anisotropy, 1, 16, 1, (v) => { knit.anisotropy = v; applyKnit(); });
+
+          group("physics (settle)");
+          const phys = { gravity: 2.5, damping: 20, attachSoft: 1e-3, bend: 5e-3 };
+          const applyPhys = () => { view.setOptions?.(phys); view.resettle?.(); }; // resettle so the change shows
+          slider("gravity", phys.gravity, 0, 3, 0.1, (v) => { phys.gravity = v; applyPhys(); });
+          slider("damping", phys.damping, 0, 20, 0.5, (v) => { phys.damping = v; applyPhys(); });
+          slider("looseness", phys.attachSoft * 1000, 0, 10, 0.5, (v) => { phys.attachSoft = v / 1000; applyPhys(); });
+          slider("fold stiffness", phys.bend * 1000, 0, 5, 0.1, (v) => { phys.bend = v / 1000; applyPhys(); });
+
+          group("light");
+          slider("cursor light", 3, 0, 10, 0.5, (v) => { view.setCursorLight?.(v); });
+          document.body.append(panel);
+          view.ready.then(applyKnit).catch(() => {});
+        }
+
         let live = false; // the shirt only shows the user's word once the intro has handed over
 
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

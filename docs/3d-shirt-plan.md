@@ -13,6 +13,24 @@ The ordering page's flat PNG shirt becomes a WebGL 3D shirt that is the star of 
 - PNG removed from the 3D page; WebGL failure keeps the DOM `<input>` usable.
 - Chrome only in preview + focused edit mode, in shared `landing.css`.
 - Both materials dressed: `dressShirtScene()` colours every material in the loaded shirt (body + collar), on `order.html` / `3d.html` / `cloth.html`. On `cloth.html` the pieces merge with `useGroups` so the collar survives as its own material (verified headless on `3d.html` + `order.html`).
+- Subtle cloth settle on `order.html`: the static shirt now runs the same solver as `cloth.html`
+  (merge → `joinSeams` → `soft` weights → `createCloth`) and settles into a relaxed drape on load, then
+  the loop stops (`SETTLE_EPS` / `SETTLE_MAX_FRAMES`) and rendering is on-demand again. The print rides
+  the cloth via a live-attribute decal (the old `DecalGeometry` is gone). Baked settings in `CLOTH`
+  (gravity 2.5, damping 20, attachSoft 1e-3, bend 5e-3, chosen on the tuner); still tunable live via
+  `order.html?tune`. Feel + phone perf still want a real-device check. (Drape/life, not wrinkle removal.)
+- Knit tiled in code: `dressShirt()` assigns a tiling normal map per material — jersey on the body, rib
+  on the collar (`public/assets/models/textures/`), `RepeatWrapping`. `dressShirtScene()` measures the
+  shirt's real metres-per-UV and sizes the tile to `TILE_*_MM`, so it survives a re-export at a different
+  UV scale. Baked (chosen on a real screen): tile **18 mm**, `NORMAL_SCALE = 1`, anisotropy **1** — coarser
+  + gentler than real so the knit doesn't shimmer on matte black. On-demand pages `await knitLoaded()`.
+- Thickness in code (CLO "Thick" look while shipping Thin): `public/js/shirt-thickness.js` (three wrapper)
+  over `public/js/shirt-shell.js` (three-free maths, unit-tested in `scripts/shirt-shell.test.js`). Welds,
+  builds an inner layer pushed in `thickness` (2 mm) along the smooth normals (flipped winding), and a
+  half-round rim (`segments` 6) closing the four open loops. Used on `3d.html`, `order.html` (rebuilt each
+  settle frame) and `cloth.html` (rebuilt each frame from the moving thin mesh); the solver + print stay on
+  the thin mesh. Verified: closed watertight mesh, and code-thick on a given export matches CLO's Thick of
+  the same export (headless front/chest/hem compare vs `shirt-V3.glb`).
 
 ## The asset (Quincey, in CLO)
 
@@ -20,10 +38,17 @@ Decided in the CLO thread on 2026-12-20. The step-by-step is the "CLO tee checkl
 
 - Blank: AS Colour 5026 Classic, black only, S to 2XL. Colour comes from the design tokens, never CLO (CLO base colour stays white).
 - Two fabrics: **Body** (V2_Cut_Sew_Knit_Jersey_1, 220 gsm) and **Collar** (V2_Cut_Sew_Knit_Rib_1). **The export has two materials, not one.**
-- Knit normal maps: 256 px tiling tiles, `jersey-knit-normal-11mm.png` (Body) and `rib-knit-normal-11mm.png` (Collar), 11.4 × 11.1 mm each. Used in CLO for the look; **not exported** (Diffuse Map and Normal Map off in the export). Decided: the site tiles these files in code, because CLO's GLB export can't keep a repeating texture. The files are in the claude.ai project files (`clo-checklist/`) until the code step adds them to the repo. Hem/sleeve band 3D Seamline Normal Map off (it caused a dent). Double-needle hems: Texture topstitch, 2 lines, 6 mm apart.
+- Knit normal maps: 256 px tiling tiles, `jersey-knit-normal-11mm.png` (Body) and `rib-knit-normal-11mm.png` (Collar), 11.4 × 11.1 mm each. Used in CLO for the look; **not exported** (Diffuse Map and Normal Map off in the export). Decided: the site tiles these files in code, because CLO's GLB export can't keep a repeating texture. The files are in the repo at `public/assets/models/textures/`. Hem/sleeve band 3D Seamline Normal Map off (it caused a dent). Double-needle hems: Texture topstitch, 2 lines, 6 mm apart.
 - Export unchanged: glTF 2.0 GLB, Single object, **Thin**, Unified UV, one Particle Distance on every piece (18 mm; 15 mm measured 7,694 points and fails), must pass `scripts/clo-shirt.test.js` (4 open loops, +Z, centred, ≤ 6,000 solver points).
-- **Not Thick**: it closes the open loops, roughly doubles the vertices and breaks the cloth sim.
+- **Export Thin, not Thick**: Thick closes the open loops, doubles the vertices and breaks the cloth sim.
+  The Thick *look* is rebuilt in code (`shirt-thickness.js`), so always export Thin.
 - **No real folded hem** on the website file: a clean fold needs ~5 mm particle distance. Renders copy only.
+- **Keep it under the 6,000-point cap.** `shirt-V4.glb` (the latest Thin export, with the wrinkle/hem fixes)
+  is 69,740 solver points — ~12× the cap — so it can't drive the cloth sim or ship as-is. The shipped
+  `shirt.glb` must be a light Thin export (the current one is 5,384 points but from the older, wrinklier
+  geometry). **To get the V4 look shipped: re-export it from CLO at a coarse particle distance (~18 mm),
+  like the current `shirt.glb`, so it lands under 6,000 points.** Then it drops straight in — the code
+  thickness + knit + settle all read `shirt.glb` and adapt. `shirt-V3.glb` (Thick) is a reference only; don't ship it.
 
 ## Current export (2026-12-20)
 
@@ -33,14 +58,13 @@ Benchmark (`scripts/model/bench-cloth.mjs`, container CPU): 4.3 ms/frame, but st
 
 ## Next (Claude, in code), in order
 
-1. **Tile the knit in code**: with Unified UV, CLO bakes maps into one 2048 atlas over the whole shirt (~1 px/mm), so real-size knit turns to mush. Ship the 11 mm tiles and repeat them on the material with real-world UV scale instead. (Preserve normal/roughness maps when dressing; `dressShirt` must not overwrite `.map` / `.normalMap`.)
-2. **KTX2**: compress textures with gltf-transform. **UASTC for normal maps**, ETC1S only for colour. Vendor `KTX2Loader` + transcoder (and Meshopt/Draco if used) under `public/js/vendor/three/addons/` from `three@0.187.0`.
-3. **Fix the cloth settling** with the new shape (see Current export), then check the bench again.
-4. **Rounded rim** on the 4 open edges (hem, sleeve ends, neckline) so single-layer edges don't look razor-thin.
-5. **Print the word into the fabric UV texture** (decal stays as fallback).
-6. **Minify + lazy-load three.js** (~250 KB off every load).
-7. **Extend the export test** for textures/materials. **Keep the 6,000-point cap** (Quincey, 2026-12-20): the landing page is the only real page and its shirt may get cloth motion later. `/cloth.html` and `/3d.html` are test pages.
-8. **Promotion**: replace `index.html`, delete `tshirt.png` and leftover PNG rules, fold `order.css` into `landing.css`, update `docs/3d-shirt.md` (stale PNG-fallback section). After a real-phone check.
+1. **KTX2**: compress textures with gltf-transform. **UASTC for normal maps**, ETC1S only for colour. Vendor `KTX2Loader` + transcoder (and Meshopt/Draco if used) under `public/js/vendor/three/addons/` from `three@0.187.0`. (The knit tiles ship as PNG today; this compresses them.)
+2. **Fix the cloth settling** with the new shape (see Current export), then check the bench again.
+3. **Rounded rim** on the 4 open edges (hem, sleeve ends, neckline) so single-layer edges don't look razor-thin.
+4. **Print the word into the fabric UV texture** (decal stays as fallback).
+5. **Minify + lazy-load three.js** (~250 KB off every load).
+6. **Extend the export test** for textures/materials. **Keep the 6,000-point cap** (Quincey, 2026-12-20): the landing page is the only real page and its shirt may get cloth motion later. `/cloth.html` and `/3d.html` are test pages.
+7. **Promotion**: replace `index.html`, delete `tshirt.png` and leftover PNG rules, fold `order.css` into `landing.css`, update `docs/3d-shirt.md` (stale PNG-fallback section). After a real-phone check.
 
 ## Superseded ideas (don't revive without asking Quincey)
 

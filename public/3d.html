@@ -96,8 +96,10 @@
       import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
       import { OrbitControls } from "three/addons/controls/OrbitControls.js";
       import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";
+      import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
       import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
       import { token, dressShirtScene } from "/js/tshirt-look.js";
+      import { thickenShirt } from "/js/shirt-thickness.js";
 
       const canvas = document.querySelector("canvas");
       const input = document.querySelector("input");
@@ -157,14 +159,22 @@
 
       // The shirt exactly as CLO exported it (docs/3d-shirt.md): one mesh per pattern piece, and where CLO
       // put it. The camera and the print work from its bounds below.
-      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt.glb");
-      // The file gives the shape, roughness and specular. The colour and a soft sheen (so a black shirt shows
-      // its folds instead of going flat) come from the "tshirt" tokens. One material, shared by every piece.
-      try { dressShirtScene(gltf.scene); } catch (e) { info.textContent = e.message; throw e; }
-      scene.add(gltf.scene);
+      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V4.glb"); // EXTREME: full-res fixed geometry (over the 6k cap on purpose)
+      // Merge the pattern pieces into one mesh (grouped, so Body + Collar stay separate materials), dress
+      // from the tokens, then thicken in code to CLO's "Thick" look (inner layer + rounded rim).
+      gltf.scene.updateMatrixWorld(true);
+      const pieces = [];
+      gltf.scene.traverse((o) => { if (o.isMesh) pieces.push(o); });
+      const geo = mergeGeometries(pieces.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld)), true);
+      const shirt = new THREE.Mesh(geo, pieces.map((o) => o.material));
+      try { dressShirtScene(shirt); } catch (e) { info.textContent = e.message; throw e; }
+      shirt.frustumCulled = false;
+      scene.add(shirt);
+      const thick = thickenShirt(shirt);
+      scene.add(thick.group);
       scene.updateMatrixWorld(true);
 
-      const box = new THREE.Box3().setFromObject(gltf.scene);
+      const box = new THREE.Box3().setFromObject(shirt);
       controls.target.set(0, (box.min.y + box.max.y) / 2, 0);
       camera.position.set(0, controls.target.y, 1); // in front (+Z is the shirt's front); resize() sets the distance
       resize();
@@ -173,7 +183,7 @@
       // The text is a decal: the chest patch of the shirt, projected straight on from
       // the front, textured with a canvas. Built once; typing only redraws the canvas.
       const chestY = box.max.y - CHEST_FROM_TOP * (box.max.y - box.min.y);
-      const hit = new THREE.Raycaster(new THREE.Vector3(0, chestY, 1), new THREE.Vector3(0, 0, -1)).intersectObject(gltf.scene, true)[0];
+      const hit = new THREE.Raycaster(new THREE.Vector3(0, chestY, 1), new THREE.Vector3(0, 0, -1)).intersectObject(shirt, true)[0];
       const cv = Object.assign(document.createElement("canvas"), { width: 2048, height: 512 });
       const g = cv.getContext("2d");
       const tex = new THREE.CanvasTexture(cv);

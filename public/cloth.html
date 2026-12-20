@@ -116,7 +116,8 @@
       import { createCloth } from "/js/cloth.js";
       import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
       import { joinSeams, seamProblems, syncRender } from "/js/clo-shirt.js";
-      import { token, dressShirtScene } from "/js/tshirt-look.js";
+      import { thickenShirt } from "/js/shirt-thickness.js";
+      import { token, dressShirtScene, tuneKnit } from "/js/tshirt-look.js";
 
       const canvas = document.querySelector("canvas");
       const input = document.querySelector("input[type=text]");
@@ -148,7 +149,7 @@
       // put it (metres, front facing +Z, hung on the avatar). Merge the pieces
       // into one render mesh and join the doubled seams into the mesh the solver simulates. Everything
       // below works from the shirt's own bounds, so it doesn't matter how high CLO hung it.
-      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt.glb");
+      const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V4.glb"); // EXTREME: full-res fixed geometry (over the 6k cap on purpose)
       gltf.scene.updateMatrixWorld(true);
       const pieces = [];
       gltf.scene.traverse((o) => { if (o.isMesh) pieces.push(o); });
@@ -170,6 +171,11 @@
       try { dressShirtScene(shirt); } catch (e) { info.textContent = e.message; throw e; }
       shirt.frustumCulled = false; // its bounds change every frame
       scene.add(shirt);
+
+      // Thicken in code to CLO's "Thick" look; the thin mesh above stays the solver's. Rebuilt each frame
+      // (below) from the moving surface.
+      const thick = thickenShirt(shirt);
+      scene.add(thick.group);
 
       let top = -Infinity, bottom = Infinity, halfW = 0;
       for (let i = 0; i < n; i++) {
@@ -284,6 +290,49 @@
       cloth.setOptions(feel.cloth);
       for (const radio of radios) radio.addEventListener("change", () => { feel = FEELS[radio.value]; cloth.setOptions(feel.cloth); });
 
+      // TEMP tuner (sandbox only): knit look + cloth physics, live. Remove before promotion.
+      let windMul = 1;
+      {
+        const panel = document.createElement("div");
+        panel.style.cssText = "position:fixed;top:8px;right:8px;z-index:9999;background:#fff;border:1px solid #ccc;border-radius:8px;padding:10px 12px;font:12px/1.6 system-ui;box-shadow:0 2px 8px rgba(0,0,0,.2)";
+        const group = (name) => { const h = document.createElement("div"); h.textContent = name; h.style.cssText = "font-weight:700;margin:6px 0 2px"; panel.append(h); };
+        const slider = (label, value, min, max, step, onChange) => {
+          const l = document.createElement("label");
+          l.style.cssText = "display:flex;gap:8px;align-items:center";
+          const name = Object.assign(document.createElement("span"), { textContent: label }); name.style.cssText = "width:96px;flex:none";
+          const r = document.createElement("input"); Object.assign(r, { type: "range", min, max, step, value }); r.style.cssText = "width:110px;flex:none";
+          const num = document.createElement("input"); Object.assign(num, { type: "number", min, max, step, value }); num.style.cssText = "width:56px;flex:none";
+          r.addEventListener("input", () => { num.value = r.value; onChange(+r.value); });
+          num.addEventListener("input", () => { r.value = num.value; onChange(+num.value); });
+          l.append(name, r, num);
+          panel.append(l);
+          return (v) => { r.value = v; num.value = v; };
+        };
+
+        group("knit");
+        const knit = { tileMM: 18, normalScale: 1, anisotropy: 1 };
+        const applyKnit = () => tuneKnit(knit);
+        slider("tile mm", knit.tileMM, 4, 40, 0.2, (v) => { knit.tileMM = v; applyKnit(); });
+        slider("relief", knit.normalScale, 0, 4, 0.1, (v) => { knit.normalScale = v; applyKnit(); });
+        slider("sharpness", knit.anisotropy, 1, 16, 1, (v) => { knit.anisotropy = v; applyKnit(); });
+
+        group("physics (how much it reacts)");
+        const phys = { ...feel.cloth };
+        const applyPhys = () => cloth.setOptions(phys);
+        const setDamp = slider("damping", phys.damping, 0, 20, 0.5, (v) => { phys.damping = v; applyPhys(); });
+        const setLoose = slider("looseness", phys.attachSoft * 1000, 0, 10, 0.5, (v) => { phys.attachSoft = v / 1000; applyPhys(); });
+        const setBend = slider("fold stiffness", phys.bend * 1000, 0, 5, 0.1, (v) => { phys.bend = v / 1000; applyPhys(); });
+        const setGrav = slider("gravity", phys.gravity, 0, 5, 0.1, (v) => { phys.gravity = v; applyPhys(); });
+        slider("wind", windMul, 0, 3, 0.1, (v) => { windMul = v; });
+        document.body.append(panel);
+
+        // Switching a feel preset resets the physics sliders to that preset's values.
+        for (const radio of radios) radio.addEventListener("change", () => {
+          Object.assign(phys, FEELS[radio.value].cloth);
+          setDamp(phys.damping); setLoose(phys.attachSoft * 1000); setBend(phys.bend * 1000); setGrav(phys.gravity);
+        });
+      }
+
       // Drag sideways to turn the shirt. The finger sets a goal and the shirt eases toward it each frame:
       // pointer events arrive unevenly, and a shirt that jumped with each one would twitch. Only the
       // attachment targets turn; the cloth follows and lags.
@@ -338,11 +387,11 @@
         prevYaw = yaw;
         aim();
         const t0 = performance.now();
-        cloth.step(dt, target, breeze.checked ? feel.wind * (0.6 + 0.4 * Math.sin(now / 700)) * (0.5 + 0.5 * Math.sin(now / 230 + 1.3)) : 0);
+        cloth.step(dt, target, breeze.checked ? windMul * feel.wind * (0.6 + 0.4 * Math.sin(now / 700)) * (0.5 + 0.5 * Math.sin(now / 230 + 1.3)) : 0);
         simSum += performance.now() - t0;
         syncRender(cloth.x, sim.map, pos.array);
         pos.needsUpdate = true;
-        geo.computeVertexNormals();
+        thick.update(); // crack-free outer normals + rebuild the inner layer and rim from the moved surface
         renderer.render(scene, camera);
         frames++;
         if (now - last >= 1000) {

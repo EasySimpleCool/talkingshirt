@@ -1,15 +1,19 @@
-// The 3D shirt for the ordering page (docs/3d-shirt.md): a still, front-facing shirt with the typed
-// word and a caret drawn on the chest. The real <input> stays the keyboard/caret source of truth and is
-// invisible (order.css); this only draws what the shirt shows. No rotation and no cloth this round, so it
-// is 3d.html's shirt (load shirt.glb, dress from tokens, project a chest decal) minus OrbitControls, framed
-// so the print lands where the flat PNG's chest guide did, and rendered on demand (a still shirt costs
-// nothing between keystrokes).
+// The 3D shirt for the ordering page (docs/3d-shirt.md): a front-facing shirt with the typed word and a
+// caret drawn on the chest. The real <input> stays the keyboard/caret source of truth and is invisible
+// (order.css); this only draws what the shirt shows. Like 3d.html's shirt (load shirt.glb, dress from
+// tokens, print on the chest) minus OrbitControls, framed so the print lands where the flat PNG's chest
+// guide did. A very subtle cloth settle runs on load (the same solver as cloth.html) so the shirt drapes
+// into place instead of sitting frozen; once it settles the loop stops and rendering is on demand again
+// (a still shirt costs nothing between keystrokes).
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { token, dressShirtScene } from "/js/tshirt-look.js";
+import { token, dressShirtScene, knitLoaded } from "/js/tshirt-look.js";
+import { createCloth } from "/js/cloth.js";
+import { joinSeams, seamProblems, syncRender } from "/js/clo-shirt.js";
+import { thickenShirt } from "/js/shirt-thickness.js";
 import { caretX } from "/js/order-text.js";
 
 const CHEST_FROM_TOP = 0.24; // the chest row, as a fraction of the shirt's height (where the decal sits)
@@ -22,6 +26,13 @@ const PRINT_FRACTION = 0.22;
 // PNG); the buffer is re-rasterised only when the zoom settles, so this caps the zoomed-in close-up's
 // sharpness and the one-off cost. Tuning constant — raise for a crisper close-up on big screens.
 const RENDER_CAP = 2048;
+// Very subtle cloth: barely any gravity, heavily damped, so the shirt relaxes into a soft drape and then
+// stops. Tunable live via order.html's ?tune panel (physics group); bake the chosen values here.
+const CLOTH = { gravity: 2.5, damping: 20, attachSoft: 1e-3, bend: 5e-3 };
+const SETTLE_EPS = 3e-4; // max per-frame vertex move (m) under which the shirt counts as at rest
+const SETTLE_MAX_FRAMES = 300; // hard stop, so the loop always ends even if the cloth keeps jittering
+const CURSOR_LIGHT = 3; // desktop: strength of a light that follows the cursor (0 disables it)
+const THICKNESS = 0.002, RIM_SEGMENTS = 6; // CLO "Thick" in code: 2 mm inner layer + a rounded rim (matches CLO's Resolution)
 
 // Builds the shirt in `canvas` (a square the CSS zoom scales, like the PNG it replaces). Returns
 // { ready, setText, requestRender, refresh } — call refresh() when the zoom settles to re-rasterise at
@@ -33,7 +44,7 @@ export function createShirtView(canvas, { onError } = {}) {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch (e) {
     onError?.(e);
-    return { ready: Promise.reject(e), setText() {}, requestRender() {} };
+    return { ready: Promise.reject(e), setText() {}, requestRender() {}, refresh() {}, setOptions() {}, resettle() {}, setCursorLight() {} };
   }
   renderer.toneMapping = THREE.NeutralToneMapping; // pixelRatio stays 1; refresh() folds DPR into the buffer size
   canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
@@ -48,9 +59,22 @@ export function createShirtView(canvas, { onError } = {}) {
 
   const camera = new THREE.PerspectiveCamera(25, 1, 0.05, 20);
 
-  // Render once per frame, only when something changed (text, caret blink, a settled zoom).
+  // Desktop only: a point light that follows the cursor, so moving the mouse rakes highlights across the
+  // knit. Positioned just in front of the chest; only re-renders on move (cheap, like the text redraws).
+  const cursorLight = new THREE.PointLight(0xffffff, CURSOR_LIGHT, 0, 2);
+  scene.add(cursorLight);
+  const moveCursorLight = (e) => {
+    const nx = (e.clientX / innerWidth) * 2 - 1, ny = (e.clientY / innerHeight) * 2 - 1;
+    cursorLight.position.set(nx * 0.6, chestY - ny * 0.6, chestZ + 0.5);
+    requestRender();
+  };
+
+  // Render once per frame, only when something changed (text, caret blink, a settled zoom). While the
+  // settle loop is running it owns rendering, so this is a no-op then.
+  let running = false;
   let raf = 0;
   const requestRender = () => {
+    if (running) return;
     raf ||= requestAnimationFrame(() => { raf = 0; renderer.render(scene, camera); });
   };
 
@@ -119,27 +143,124 @@ export function createShirtView(canvas, { onError } = {}) {
     requestRender();
   };
 
-  const ready = (async () => {
-    const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt.glb");
-    dressShirtScene(gltf.scene); // colour + sheen from the tokens, on every material (body + collar)
-    scene.add(gltf.scene);
-    scene.updateMatrixWorld(true);
+  // The settle loop: steps the cloth toward its rest drape under gentle gravity, copies it onto the render
+  // mesh and renders. It stops itself once the shirt stops moving, handing back to on-demand rendering so a
+  // settled shirt costs nothing. resettle() restarts it (the ?tune panel uses it to show a changed setting).
+  let cloth, rest, sim, geo, pos, thick, prevX, stillFrames = 0, settleFrames = 0, lastT = 0;
+  const loop = (now) => {
+    if (!running) return;
+    const dt = Math.min(1 / 30, Math.max(1 / 120, (now - lastT) / 1000));
+    lastT = now;
+    prevX.set(cloth.x);
+    cloth.step(dt, rest, 0); // target is the rest pose (no turning here), wind off
+    let maxd = 0;
+    for (let i = 0; i < cloth.x.length; i++) { const d = Math.abs(cloth.x[i] - prevX[i]); if (d > maxd) maxd = d; }
+    syncRender(cloth.x, sim.map, pos.array);
+    pos.needsUpdate = true;
+    thick.update(); // crack-free outer normals + rebuild the inner layer and rim from the moved surface
+    renderer.render(scene, camera);
+    stillFrames = maxd < SETTLE_EPS ? stillFrames + 1 : 0;
+    if (stillFrames > 20 || ++settleFrames > SETTLE_MAX_FRAMES) { running = false; return; } // rest, or give up
+    requestAnimationFrame(loop);
+  };
+  const settle = () => {
+    if (running || !cloth) return;
+    running = true; stillFrames = 0; settleFrames = 0; lastT = performance.now();
+    requestAnimationFrame(loop);
+  };
 
-    const box = new THREE.Box3().setFromObject(gltf.scene);
-    chestY = box.max.y - CHEST_FROM_TOP * (box.max.y - box.min.y);
-    const hit = new THREE.Raycaster(new THREE.Vector3(0, chestY, 1), new THREE.Vector3(0, 0, -1)).intersectObject(gltf.scene, true)[0];
-    chestZ = hit.point.z;
-    scene.add(new THREE.Mesh(
-      new DecalGeometry(hit.object, hit.point, new THREE.Euler(), new THREE.Vector3(PRINT_W, PRINT_W * cv.height / cv.width, 0.1)),
+  const ready = (async () => {
+    const gltf = await new GLTFLoader().loadAsync("/assets/models/shirt-V4.glb"); // EXTREME: full-res fixed geometry (over the 6k cap on purpose)
+    gltf.scene.updateMatrixWorld(true);
+
+    // One render mesh from the pattern pieces, with the doubled seams joined into the mesh the solver
+    // simulates (same pipeline as cloth.html). The grouped merge keeps body + collar as separate materials.
+    const pieces = [];
+    gltf.scene.traverse((o) => { if (o.isMesh) pieces.push(o); });
+    geo = mergeGeometries(pieces.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld)), true);
+    pos = geo.attributes.position;
+    pos.setUsage(THREE.DynamicDrawUsage);
+    sim = joinSeams(pos.array, geo.index.array);
+    const problems = seamProblems(sim.index);
+    if (problems.length) throw new Error(problems.join(" "));
+    rest = sim.rest;
+    const renderRest = Float32Array.from(pos.array); // the render mesh at rest, for the print projection
+
+    const shirt = new THREE.Mesh(geo, pieces.map((o) => o.material));
+    dressShirtScene(shirt); // colour + sheen + knit, on every material (body + collar)
+    shirt.frustumCulled = false; // its bounds change as it settles
+    scene.add(shirt);
+
+    // Thicken in code to CLO's "Thick" look (inner layer + rounded rim); the thin mesh above still drives
+    // the solver and the print. Built on the dressed materials, so the rim's clones inherit the look.
+    thick = thickenShirt(shirt, { thickness: THICKNESS, segments: RIM_SEGMENTS });
+    scene.add(thick.group);
+
+    // Softness: collar/shoulders pinned, the chest (where the print sits) near-rigid so the word doesn't
+    // drift, hem/sleeves loose. Same weighting as cloth.html.
+    let top = -Infinity, bottom = Infinity, halfW = 0;
+    const count = rest.length / 3;
+    for (let i = 0; i < count; i++) {
+      top = Math.max(top, rest[i * 3 + 1]); bottom = Math.min(bottom, rest[i * 3 + 1]);
+      halfW = Math.max(halfW, Math.abs(rest[i * 3]));
+    }
+    const H = top - bottom;
+    const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const soft = Float32Array.from({ length: count }, (_, i) => {
+      const t = (top - rest[i * 3 + 1]) / H, side = Math.abs(rest[i * 3]) / halfW;
+      return t < 0.06 ? 0 : Math.max(0.04, smooth(0.3, 1, t), smooth(0.55, 1, side));
+    });
+    cloth = createCloth(rest, sim.index, soft, CLOTH);
+    prevX = Float32Array.from(cloth.x);
+
+    // The print: a chest-triangle patch that reuses the (moving) render mesh's position + normal, so the
+    // word rides the cloth. UVs are a flat projection of the rest pose; the text canvas is clear at its
+    // edges, so the ragged triangle border never shows. (Same approach as cloth.html.)
+    chestY = top - CHEST_FROM_TOP * H;
+    const PRINT_H = PRINT_W * cv.height / cv.width;
+    const MARGIN = 0.04;
+    const decalIndex = [];
+    for (let t = 0; t < geo.index.count; t += 3) {
+      const ids = [0, 1, 2].map((k) => geo.index.array[t + k]);
+      const c = [0, 1, 2].map((a) => (renderRest[ids[0] * 3 + a] + renderRest[ids[1] * 3 + a] + renderRest[ids[2] * 3 + a]) / 3);
+      if (c[2] > 0.05 && Math.abs(c[0]) < PRINT_W / 2 + MARGIN && Math.abs(c[1] - chestY) < PRINT_H / 2 + MARGIN) {
+        decalIndex.push(...ids);
+        chestZ = Math.max(chestZ, c[2]);
+      }
+    }
+    const renderCount = renderRest.length / 3; // render mesh (unwelded) vertex count, not the sim's
+    const uv = new Float32Array(renderCount * 2);
+    for (let i = 0; i < renderCount; i++) {
+      uv[i * 2] = renderRest[i * 3] / PRINT_W + 0.5;
+      uv[i * 2 + 1] = (renderRest[i * 3 + 1] - chestY) / PRINT_H + 0.5;
+    }
+    const decalGeo = new THREE.BufferGeometry();
+    decalGeo.setAttribute("position", pos);
+    decalGeo.setAttribute("normal", geo.attributes.normal);
+    decalGeo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    decalGeo.setIndex(decalIndex);
+    const decal = new THREE.Mesh(
+      decalGeo,
       new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false }),
-    ));
+    );
+    decal.frustumCulled = false;
+    scene.add(decal);
 
     setupCamera();
     addEventListener("resize", refresh);
+    cursorLight.position.set(0, chestY + 0.3, chestZ + 0.5); // front-top until the cursor moves it
+    if (matchMedia("(hover: hover) and (pointer: fine)").matches) addEventListener("pointermove", moveCursorLight);
+    await knitLoaded(); // the knit normal maps, so the reveal paints with the texture already on
     refresh();
+    settle(); // relax into the drape; the intro covers it, and it stops once at rest
     await document.fonts.load("700 64px Inter").catch(() => {});
     draw();
   })().catch((e) => { onError?.(e); throw e; });
 
-  return { ready, setText, requestRender, refresh };
+  return {
+    ready, setText, requestRender, refresh,
+    setOptions: (o) => cloth?.setOptions(o),
+    resettle: () => settle(),
+    setCursorLight: (i) => { cursorLight.intensity = i; requestRender(); },
+  };
 }
