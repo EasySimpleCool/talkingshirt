@@ -2,9 +2,9 @@
 // caret drawn on the chest. The real <input> stays the keyboard/caret source of truth and is invisible
 // (landing.css); this only draws what the shirt shows. Loads the shirt GLB, smooths and thickens it,
 // dresses it from the tokens and prints the word on the chest, framed so the print lands on the input.
-// A very subtle cloth settle runs on load so the shirt drapes into place instead of sitting frozen; once
-// it settles the loop stops and rendering is on demand again (a still shirt costs nothing between
-// keystrokes).
+// The shirt is cloth (cloth.js): it relaxes into its drape on load, and when it is turned its loose parts
+// lag behind, swing and settle. Once it is at rest the loop stops and rendering is on demand again (a
+// still shirt costs nothing between keystrokes).
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -15,7 +15,7 @@ import { createCloth } from "/js/cloth.js";
 import { joinSeams, seamProblems, syncRender } from "/js/clo-shirt.js";
 import { thickenShirt } from "/js/shirt-thickness.js";
 import { smoothShirt } from "/js/shirt-shell.js";
-import { caretX, turnGoal, viewOffset } from "/js/order-text.js";
+import { caretX, springTo, turnGoal, viewOffset } from "/js/order-text.js";
 
 const CHEST_FROM_TOP = 0.24; // the chest row, as a fraction of the shirt's height (where the decal sits)
 const PRINT_W = 0.20; // the print box on the model, metres
@@ -28,9 +28,13 @@ const PRINT_FRACTION = 0.22;
 // where the render is scaled down to fit. Tuning constant: raise for a crisper shirt on 4K+ monitors.
 const PIXEL_BUDGET = 6e6;
 const FOLLOW_STILL = 10; // frames the shirt's frame must hold still before the follow loop stops
-// Very subtle cloth: barely any gravity, heavily damped, with a tight attach so the sides can't buckle.
-// The shirt relaxes into a soft drape and then stops.
-const CLOTH = { gravity: 0.3, damping: 20, attachSoft: 8e-4, bend: 5e-3 };
+// The cloth's feel (cloth.js). attachSoft is how loosely the hem is held, so how far it lags a turn, and
+// damping is how fast the swing dies. Three things keep it clean instead of buckling. Gravity stays tiny:
+// the sag at rest is about gravity x attachSoft (well under 1 mm here), so loosen one and lower the
+// other. Bend is stiff, like heavy jersey: the hem swings as a sheet instead of wrinkling when the shirt
+// twists (at the old 5e-3 a turn left creases that sometimes never came back out). And stray is a leash,
+// in metres: however hard the shirt is shaken, no part of it trails further than that.
+const CLOTH = { gravity: 0.04, damping: 8, attachSoft: 6e-3, bend: 1e-5, stray: 0.03 };
 const SMOOTH_ITER = 5; // Taubin smoothing passes to soften the CLO drape (shirt-shell.js)
 const SETTLE_EPS = 3e-4; // max per-frame vertex move (m) under which the shirt counts as at rest
 const SETTLE_MAX_FRAMES = 300; // hard stop, so the loop always ends even if the cloth keeps jittering
@@ -40,7 +44,10 @@ const INK_OPACITY = 0.94; // the print lets a little of the cloth through, like 
 // The knit's relief under the ink, relative to the cloth's (0 = a smooth sticker). White ink shows relief
 // far less than the black cloth's sheen does, so it takes more than 1 to read at all.
 const INK_KNIT = 1.5;
-const TURN_EASE = 12; // per second: how fast the shirt catches up with a drag, and swings back to front after it
+// The turn is a spring (springTo), in per-second rates: tight while a drag leads it, so the shirt stays
+// under the finger, and slower for the swing back to front, which starts from a standstill (a quick
+// start there is the hardest kick the cloth gets).
+const TURN_FOLLOW = 24, TURN_RETURN = 12;
 const THICKNESS = 0.002, RIM_SEGMENTS = 6; // CLO "Thick" in code: 2 mm inner layer + a rounded rim (matches CLO's Resolution)
 
 // Draws the shirt in `canvas`, a viewport-sized layer behind the page's shirt box. `frame` is the element
@@ -70,9 +77,9 @@ export function createShirtView(canvas, frame) {
   fill.position.set(1.6, 0.4, 2);
   scene.add(key, fill);
 
-  // Everything that is the shirt (cloth, thickness, print) goes in here, so it turns as one piece about
-  // its vertical axis. The export is centred on x = 0, z = 0, so it turns in place; the lights and the
-  // camera stay put.
+  // Everything that is the shirt (cloth, thickness, print) goes in here. Normally it stays put and the
+  // cloth itself turns (aim() below); with reduced motion the group turns instead, as one rigid piece.
+  // The export is centred on x = 0, z = 0, so either way it turns in place under fixed lights and camera.
   const turn = new THREE.Group();
   scene.add(turn);
 
@@ -105,36 +112,51 @@ export function createShirtView(canvas, frame) {
     return true;
   };
 
-  // Turning: a drag moves the goal and the shirt eases toward it each frame, never jumping straight to
-  // it. Pointer events arrive unevenly, and a shirt that moved once per event twitched (the old cloth
-  // sandbox's lesson). Reduced motion snaps instead, so only the drag itself moves the shirt.
+  // Turning: a drag moves the goal and a spring takes the shirt toward it each frame, never jumping
+  // straight to it. Pointer events arrive unevenly, and a shirt that moved once per event twitched (the
+  // old cloth sandbox's lesson). The turn moves the cloth's targets, not the cloth: the pinned collar and
+  // the near-rigid chest go with them and the loose hem follows late. Reduced motion has no sway and no
+  // swing: the shirt turns rigidly with the drag and snaps back.
   const snapTurn = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let yaw = 0, yawGoal = 0, lastTick = 0;
-  const stepTurn = (now) => {
-    const dt = Math.min(1 / 30, lastTick ? (now - lastTick) / 1000 : 1 / 60);
-    yaw += (yawGoal - yaw) * (snapTurn ? 1 : 1 - Math.exp(-TURN_EASE * dt));
-    if (Math.abs(yawGoal - yaw) < 1e-4) yaw = yawGoal;
-    turn.rotation.y = yaw;
+  let yaw = 0, yawVel = 0, yawGoal = 0, turnRate = TURN_FOLLOW;
+  const stepTurn = (dt) => {
+    [yaw, yawVel] = snapTurn ? [yawGoal, 0] : springTo(yaw, yawVel, yawGoal, turnRate, dt);
+    if (Math.abs(yawGoal - yaw) < 1e-4 && Math.abs(yawVel) < 1e-3) { yaw = yawGoal; yawVel = 0; }
+    if (snapTurn) turn.rotation.y = yaw;
+    else { aim(); settle(); } // the cloth keeps moving after the turn stops, until it is at rest
+  };
+  const turning = () => yaw !== yawGoal || yawVel !== 0;
+
+  // The frame time the motion steps by: smoothed, because a frame time that wobbles wobbles the cloth with
+  // it, and clamped, so a stalled tab resumes gently instead of leaping.
+  let lastTick = 0, frameTime = 1 / 60;
+  const stepTime = (now) => {
+    if (lastTick) frameTime += (Math.min(1 / 30, Math.max(1 / 120, (now - lastTick) / 1000)) - frameTime) * 0.1;
+    lastTick = now;
+    return frameTime;
   };
 
-  // One loop draws everything, and only runs while there is something to draw: the cloth settling, the
-  // shirt turning, its frame moving (follow), or a one-off change (requestRender: text, caret blink,
+  // One loop draws everything, and only runs while there is something to draw: the shirt turning, the
+  // cloth moving, its frame moving (follow), or a one-off change (requestRender: text, caret blink,
   // cursor light). A still shirt costs nothing.
   let looping = false, settling = false, dirty = false, still = FOLLOW_STILL;
   const tick = (now) => {
-    const stepped = settling, turning = yaw !== yawGoal;
-    if (settling) stepCloth(now);
-    if (turning) stepTurn(now);
-    lastTick = now;
+    const dt = stepTime(now), moving = turning() || settling;
+    if (turning()) stepTurn(dt);
+    if (settling) stepCloth(dt);
     still = syncView() ? 0 : still + 1;
-    if (stepped || turning || dirty || still === 0) { dirty = false; renderer.render(scene, camera); }
-    if (settling || yaw !== yawGoal || still < FOLLOW_STILL) requestAnimationFrame(tick);
+    if (moving || dirty || still === 0) { dirty = false; renderer.render(scene, camera); }
+    if (turning() || settling || still < FOLLOW_STILL) requestAnimationFrame(tick);
     else { looping = false; lastTick = 0; }
   };
   const wake = () => { if (!looping) { looping = true; requestAnimationFrame(tick); } };
   // Turn the shirt as a sideways drag of `dxPx` asks (order-text.js limits it), or back to face front.
-  const turnBy = (dxPx) => { yawGoal = turnGoal(yawGoal, dxPx, frame.getBoundingClientRect().width); wake(); };
-  const faceFront = () => { yawGoal = 0; wake(); };
+  const turnBy = (dxPx) => {
+    yawGoal = turnGoal(yawGoal, dxPx, frame.getBoundingClientRect().width);
+    turnRate = TURN_FOLLOW;
+    wake();
+  };
+  const faceFront = () => { yawGoal = 0; turnRate = TURN_RETURN; wake(); };
   const requestRender = () => { dirty = true; wake(); };
   // Keep redrawing while the frame moves (a CSS zoom, the intro rise, the keyboard), then stop.
   const follow = () => { still = 0; wake(); };
@@ -192,14 +214,21 @@ export function createShirtView(canvas, frame) {
     camera.lookAt(0, chestY, chestZ);
   };
 
-  // One settle step: moves the cloth toward its rest drape under gentle gravity and copies it onto the
-  // render mesh (tick draws it). Settling ends once the shirt stops moving, so a settled shirt costs nothing.
-  let cloth, rest, sim, geo, pos, thick, prevX, stillFrames = 0, settleFrames = 0, lastT = 0;
-  const stepCloth = (now) => {
-    const dt = Math.min(1 / 30, Math.max(1 / 120, (now - lastT) / 1000));
-    lastT = now;
+  // Where the cloth is held: the rest pose, turned about the vertical axis to face the way the shirt does.
+  let cloth, rest, target, sim, geo, pos, thick, prevX, stillFrames = 0, settleFrames = 0;
+  const aim = () => {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    for (let k = 0; k < rest.length; k += 3) {
+      target[k] = c * rest[k] + s * rest[k + 2];
+      target[k + 2] = c * rest[k + 2] - s * rest[k];
+    }
+  };
+
+  // One cloth step: pulls the cloth toward its targets under gentle gravity and copies it onto the render
+  // mesh (tick draws it). Settling ends once the shirt stops moving, so a shirt at rest costs nothing.
+  const stepCloth = (dt) => {
     prevX.set(cloth.x);
-    cloth.step(dt, rest, 0); // target is the rest pose (no turning here), wind off
+    cloth.step(dt, target, 0); // wind off
     let maxd = 0;
     for (let i = 0; i < cloth.x.length; i++) { const d = Math.abs(cloth.x[i] - prevX[i]); if (d > maxd) maxd = d; }
     syncRender(cloth.x, sim.map, pos.array);
@@ -209,8 +238,7 @@ export function createShirtView(canvas, frame) {
     if (stillFrames > 20 || ++settleFrames > SETTLE_MAX_FRAMES) settling = false; // at rest, or give up
   };
   const settle = () => {
-    if (settling || !cloth) return;
-    settling = true; stillFrames = 0; settleFrames = 0; lastT = performance.now();
+    settling = true; stillFrames = 0; settleFrames = 0;
     wake();
   };
 
@@ -230,6 +258,7 @@ export function createShirtView(canvas, frame) {
     const problems = seamProblems(sim.index);
     if (problems.length) throw new Error(problems.join(" "));
     rest = sim.rest;
+    target = Float32Array.from(rest);
     const renderRest = Float32Array.from(pos.array); // the render mesh at rest, for the print projection
 
     const shirt = new THREE.Mesh(geo, pieces.map((o) => o.material));

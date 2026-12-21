@@ -14,11 +14,15 @@
 // over the frame's substeps (a target that jumps once per frame kicks everything tied to it), and
 // damping acts on motion relative to the target's own velocity, so it quiets ringing without
 // slowing the shirt's turn.
+//
+// `stray` (metres, 0 = off) is a leash: no particle gets further than that from its target. The
+// attachments alone don't bound it. Shake the targets faster than the loose cloth can follow and it
+// stays where it was while the shirt turns inside it, which twists it into a crumple.
 
 export function createCloth(rest, index, soft, opts = {}, x = Float32Array.from(rest)) {
   // Gravity is low on purpose: a worn shirt's rest shape already hangs, and full gravity would
   // sag the hem ~3 cm below the model.
-  const o = { substeps: 8, gravity: 2, damping: 2, bend: 1e-3, attachStiff: 1e-6, attachSoft: 3e-3, ...opts };
+  const o = { substeps: 8, gravity: 2, damping: 2, bend: 1e-3, attachStiff: 1e-6, attachSoft: 3e-3, stray: 0, ...opts };
   const n = rest.length / 3;
   const p = new Float32Array(n * 3);
   const v = new Float32Array(n * 3);
@@ -92,9 +96,16 @@ export function createCloth(rest, index, soft, opts = {}, x = Float32Array.from(
         const k = i * 3;
         if (!free[i]) continue;
         const a = 1 + alpha[i] * ih2;
+        let d2 = 0;
         for (let c = 0; c < 3; c++) {
           const goal = last[k + c] + (target[k + c] - last[k + c]) * f;
           x[k + c] -= (x[k + c] - goal) / a;
+          d2 += (x[k + c] - goal) ** 2;
+        }
+        const reach = o.stray && d2 > o.stray * o.stray ? o.stray / Math.sqrt(d2) : 1; // the leash
+        for (let c = 0; c < 3; c++) {
+          const goal = last[k + c] + (target[k + c] - last[k + c]) * f;
+          x[k + c] = goal + (x[k + c] - goal) * reach;
           const along = (target[k + c] - last[k + c]) / dt; // the target's own velocity
           v[k + c] = along + ((x[k + c] - p[k + c]) / h - along) * damp;
         }

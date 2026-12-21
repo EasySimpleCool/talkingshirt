@@ -24,6 +24,15 @@ export function turnGoal(goal, dxPx, frameWidth) {
   return Math.max(-MAX_TURN, Math.min(MAX_TURN, goal + dxPx / (TURN_GRIP * frameWidth)));
 }
 
+// One frame of a critically damped spring pulling `x` (moving at `v`) toward `goal`: the fastest approach
+// that doesn't overshoot, and unlike an ease it starts and stops without a jolt, which matters because
+// loose cloth inherits any sudden change in the turn. Solved exactly, so it is stable at any frame time.
+// `rate` is per second; the lag behind a steadily moving goal is 2 / rate. Returns the new [x, v].
+export function springTo(x, v, goal, rate, dt) {
+  const c1 = x - goal, c2 = v + rate * c1, e = Math.exp(-rate * dt);
+  return [goal + (c1 + c2 * dt) * e, (c2 - rate * (c1 + c2 * dt)) * e];
+}
+
 // The caret x within the text canvas: the word is centred, so start at its left edge and advance by the
 // width of the text before the caret. `measure` is a width function (ctx.measureText(s).width). shortcut:
 // a word wider than the canvas is squeezed by fillText's maxWidth but measured unsqueezed, so the caret

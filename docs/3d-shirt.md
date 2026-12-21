@@ -10,8 +10,8 @@ The GLB that CLO exports is the shipped asset. Nothing converts, simplifies, rep
 
 - `public/assets/models/shirt.glb`: the shirt, exactly as exported from CLO (316 KB, 18 mm particle distance, 5,384 solver points, two materials: Body and Collar, no textures). Each seam is stored twice, once per pattern piece.
 - `public/assets/models/textures/`: the jersey and rib knit normal tiles (256 px).
-- `public/js/order-shirt.js`: the shirt view, `createShirtView(canvas, frame)` → `{ ready, setText, turnBy, faceFront }`. Loads, smooths, joins, dresses, thickens, settles the cloth, prints the word, follows the page's zoom, turns.
-- `public/js/order-text.js`: pure helpers (caret position, the camera's view offset, the turn limit), tested in `scripts/order-shirt.test.js`.
+- `public/js/order-shirt.js`: the shirt view, `createShirtView(canvas, frame)` → `{ ready, setText, turnBy, faceFront }`. Loads, smooths, joins, dresses, thickens, runs the cloth, prints the word, follows the page's zoom, turns.
+- `public/js/order-text.js`: pure helpers (caret position, the camera's view offset, the turn limit, the turn's spring), tested in `scripts/order-shirt.test.js`.
 - `public/js/clo-shirt.js`: `joinSeams` (the solver's mesh and the render-to-solver map), `syncRender`, `seamProblems` (what is wrong with an export, in words). Plain JS. Tested in `scripts/clo-shirt.test.js`.
 - `public/js/cloth.js`: the XPBD cloth solver. Plain JS. Tested in `scripts/cloth.test.js`.
 - `public/js/shirt-shell.js`: three-free geometry maths: `smoothShirt` and `buildShell` (thickness). Tested in `scripts/shirt-shell.test.js`. `public/js/shirt-thickness.js` wraps the shell in three meshes.
@@ -31,10 +31,10 @@ The GLB that CLO exports is the shipped asset. Nothing converts, simplifies, rep
 3. `joinSeams`: vertices at the same position become one, giving the mesh the solver simulates. `seamProblems` checks it: exactly 4 open edge loops (neck, hem, two sleeve ends).
 4. `dressShirtScene`: colour, sheen and the knit normal map on every material (below).
 5. `thickenShirt`: an inner layer 2 mm in along the normals and a rounded rim closing the four open edges, so we export Thin from CLO and still get the Thick look.
-6. The cloth: a very gentle settle on load (`CLOTH`), sides pinned so the armpits can't buckle. It stops once at rest.
+6. The cloth (`CLOTH`): collar and shoulders pinned, the chest near-rigid so the word doesn't drift, the sides held so the armpits can't buckle, loosening toward the hem. It relaxes into its drape on load, sways when the shirt is turned ("Turning" below), and stops once at rest.
 7. The print: a patch of chest triangles sharing the render mesh's positions and normals, so the word rides the cloth. It has two UV sets: the cloth's own (`uv`, for the knit normal under the ink) and a flat projection of the word (`uv1`). The word and caret are drawn into a 2048×512 canvas texture.
 
-**Framing and resolution.** The camera frames the whole shirt once, in a square, with the print box 22% of its width and the chest on its centre. On the page an empty `.tshirt-frame` is that square: CSS zooms it (the container's `width`/`top`) and raises it on the intro. The `<canvas>` is a separate layer the size of the viewport (`100% × 100lvh`, clipped by the stage). Every render, `syncView()` reads both boxes and sets the camera's view offset so the canvas draws just its own window of the square, at the screen's resolution (capped by `PIXEL_BUDGET`). One `requestAnimationFrame` loop runs only while there is something to draw: the cloth settling, the frame moving (transition events and a `ResizeObserver` start it; it stops after 10 still frames), or a one-off change (a keystroke, the caret blink, the cursor light). A still shirt costs nothing.
+**Framing and resolution.** The camera frames the whole shirt once, in a square, with the print box 22% of its width and the chest on its centre. On the page an empty `.tshirt-frame` is that square: CSS zooms it (the container's `width`/`top`) and raises it on the intro. The `<canvas>` is a separate layer the size of the viewport (`100% × 100lvh`, clipped by the stage). Every render, `syncView()` reads both boxes and sets the camera's view offset so the canvas draws just its own window of the square, at the screen's resolution (capped by `PIXEL_BUDGET`). One `requestAnimationFrame` loop runs only while there is something to draw: the shirt turning, the cloth moving, the frame moving (transition events and a `ResizeObserver` start it; it stops after 10 still frames), or a one-off change (a keystroke, the caret blink, the cursor light). A still shirt costs nothing.
 
 **The word on the shirt.** The real `<input class="chest-text">` stays the keyboard/caret source of truth but goes invisible once the intro ends (`landing.css`), and the word plus a blinking caret are drawn on the chest. During the intro the DOM input is still the visible text; at `intro-done` the shirt takes over (`live` + `syncShirt()` in the page's script).
 
@@ -44,19 +44,29 @@ In preview, dragging sideways on the shirt or the empty stage turns it about its
 
 - The page script (`index.html`) owns the gesture: pointer events on `.stage`, started only when the stage is `.is-zoomed-out` and the press isn't on the word, the pencil or another button. It calls `view.turnBy(dx)` per move and `view.faceFront()` on release. `touch-action: pan-y pinch-zoom` on the previewing stage keeps a sideways swipe from being taken as a browser pan.
 - `turnGoal()` (`order-text.js`) turns the drag into a target angle: the shirt's half-width is the lever (`TURN_GRIP`), so the cloth roughly follows the finger, clamped to ±45°.
-- The view eases toward the target every frame (`TURN_EASE`) instead of jumping per pointer event, and rotates one `THREE.Group` holding the cloth, the thickness and the print. The lights and camera stay put. Reduced motion snaps the return.
+- The view never jumps to the target per pointer event. A critically damped spring (`springTo()` in `order-text.js`) takes the angle there each frame: tight while a drag leads it (`TURN_FOLLOW`), slower for the swing back (`TURN_RETURN`). The lights and camera stay put.
 
-It is a rigid turn: the whole shirt as one piece. For cloth that lags and sways, rotate the solver's targets instead of the group (below).
+## The cloth's motion (physics)
 
-## Motion notes, for the physics work
+The turn is not a rotation of the mesh. Each solver point is tied to a target by a soft attachment (`soft` 0 = pinned, 1 = loosest), and the turn rotates the **targets** (`aim()` in `order-shirt.js`): the pinned collar and the near-rigid chest go with them, so the word stays put on the chest, and the loose hem follows late, swings a little past and settles. The cloth steps every frame the shirt is turning and afterwards until it is at rest, then the loop stops. With reduced motion there is no sway: the whole shirt turns as one rigid piece (the `turn` group) and snaps back.
 
-The solver (`cloth.js`) can already do more than the settle on load. Each point is tied to a target by a soft attachment (`soft` 0 = pinned, 1 = loosest); move the targets (turn the shirt) and the loose cloth lags, swings and settles. `step(dt, target, wind)` also takes a breeze. The deleted `cloth.html` sandbox drove it that way (drag to spin, a Breeze toggle, feel presets); it is in git history at `56d8ccb^:public/cloth.html`.
+What keeps it a clean tee instead of a buckling cloth sim. Each was measured by replaying a drag to the stop, a hold and a release, and a hard shake, on the live shirt (hem's farthest stray from its target, and how sharply the worst folds bend):
 
-What made the first version twitch, and what fixed it (measured by replaying a human-paced flick with uneven frame and pointer timing):
+- **Gravity stays tiny.** With no body inside, gravity is what sagged the shirt into armpit folds. The sag at rest is about `gravity × attachSoft`, so the cloth can be loose (for sway) as long as gravity drops with it: 0.06 mm at rest today.
+- **Bend is stiff** (`bend` 1e-5, like heavy jersey). At the old 5e-3 the bend constraint did almost nothing: a turn twisted the hem into creases (worst folds 60–75°) and some never came back out. Stiff, the hem swings as a sheet: the same sway, worst folds 30–40°, and it always returns to the same pose (within 0.1 mm).
+- **The swing back is a spring, not an ease.** An ease starts at full speed, and that start was the hardest kick the cloth got: 61 mm of stray on release, against 27 mm with the spring on the same cloth. The spring starts from a standstill.
+- **A leash** (`stray`, 30 mm). Shaken faster than the loose cloth can follow (2–3 times a second), the hem stays where it was while the shirt turns inside it: it strayed 100–140 mm and crumpled. Damping doesn't bound that; the leash does.
+- The sides stay held (no side term in the softness map), as before. Loosening the sleeve ends (with the old soft bend) let one fold over and stay there, 33 mm out of place.
 
-- The drag no longer moves the shirt once per pointer event. The finger sets a goal and the shirt eases toward it (`ease`, per second). This was the biggest lever: easing at 10 instead of 25 cut the jerk about 2.5 times, because a loosely held vertex inherits any sudden change in the turn. The live turn already works this way.
+Today's numbers: a drag to the stop strays the hem about 20 mm, the release about 30 mm (the leash), still again about a second after letting go.
+
+Costs and limits: the solver takes 4–7 ms a frame on a desktop CPU at 5,384 points (`scripts/model/bench-cloth.mjs`), and the thickness is rebuilt every frame the cloth moves. **Phones are untested**; a slow one will drop frames while turning, and then the motion slows down instead of jumping (the frame time is capped). First lever if so: `substeps: 4` in `CLOTH` halves the solver's cost for slightly sharper folds. No collisions or self-collision. `step(dt, target, wind)` also takes a breeze, unused.
+
+History: the deleted `cloth.html` sandbox first drove the solver this way (drag to spin, a Breeze toggle, feel presets); it is in git history at `56d8ccb^:public/cloth.html`. What made that first version twitch, and what fixed it (measured by replaying a human-paced flick with uneven frame and pointer timing):
+
+- The drag no longer moves the shirt once per pointer event. The finger sets a goal and the shirt eases toward it (`ease`, per second). This was the biggest lever: easing at 10 instead of 25 cut the jerk about 2.5 times, because a loosely held vertex inherits any sudden change in the turn.
 - The solver glides its pinned and attached targets through the frame's substeps instead of jumping them once, and damps motion relative to the target's own velocity. (In `cloth.js` today.)
-- Frame time is smoothed before it reaches the physics.
+- Frame time is smoothed before it reaches the physics. (In `order-shirt.js` today.)
 
 The sandbox's presets, with the same flick's farthest-vertex swing and worst jerk (hem / sleeve):
 
@@ -67,7 +77,7 @@ The sandbox's presets, with the same flick's farthest-vertex swing and worst jer
 | Soft | 10 | attachSoft 3e-3, damping 8, bend 1e-3, gravity 2 | 20 / 25 | 4.7 / 9.7 |
 | Calm | 7 | attachSoft 1.5e-3, damping 10, bend 5e-4, gravity 1 | 8 / 10 | 2.9 / 5.3 |
 
-Those numbers are from an earlier, smaller shirt on a desktop. Two things have changed since: the live settle is much stiffer on purpose (`CLOTH`: gravity 0.3, damping 20, attachSoft 8e-4) and the softness map pins the sides, both to stop the armpit buckling. Loosening them for sway brings that risk back, so re-tune on the current shirt. Costs to watch: the solver is about 4 ms a frame on a desktop CPU at 5,384 points (`scripts/model/bench-cloth.mjs`), the thickness is rebuilt every frame the cloth moves, and phones are untested. No collisions or self-collision.
+Those numbers are from an earlier, smaller shirt, with gravity 2 and loose sides: the settings that buckled the armpits. Don't copy them back; the live `CLOTH` is the tuned set.
 
 ## The knit
 
@@ -119,11 +129,11 @@ Modelled in CLO3D from our own pattern, drafted to the AS Colour Classic Tee 502
 
 1. Copy it to `public/assets/models/shirt.glb` (keep the name).
 2. `npm test`. `scripts/clo-shirt.test.js` checks the file against the contract: exactly 4 open loops and no bad edges after joining the seams, height between 0.6 and 1.0 m, centred, at most 6,000 solver vertices, front facing +Z. **If it fails, fix it in CLO and export again.** Nothing in the repo repairs an export.
-3. Open `/` and look: the print sits on the chest, the shirt settles, the knit is even.
+3. Open `/` and look: the print sits on the chest, the shirt settles, the knit is even. In preview, drag it and shake it: the hem should sway and come back clean. A new shape can need `CLOTH` re-tuned.
 
 ## Tuning constants
 
-In `order-shirt.js`: `PRINT_W` (0.20 m) and `CHEST_FROM_TOP` (0.24) place the print on the model; `CHEST_FROM_TOP_SCREEN` (0.27) and `PRINT_FRACTION` (0.22) mirror `--chest-top` and `--chest-width` in `landing.css` so the drawn word lands on the invisible input; `CLOTH`, `SMOOTH_ITER`, `THICKNESS`, `CURSOR_LIGHT`, `INK_OPACITY`, `INK_KNIT`, `PIXEL_BUDGET`, `TURN_EASE`. In `order-text.js`: `MAX_TURN`, `TURN_GRIP`. In `tshirt-look.js`: `TILE_*_MM`, `NORMAL_SCALE`, `KNIT_MIP_BLUR`, `KNIT_MIP_LEVELS`.
+In `order-shirt.js`: `PRINT_W` (0.20 m) and `CHEST_FROM_TOP` (0.24) place the print on the model; `CHEST_FROM_TOP_SCREEN` (0.27) and `PRINT_FRACTION` (0.22) mirror `--chest-top` and `--chest-width` in `landing.css` so the drawn word lands on the invisible input; `CLOTH`, `SMOOTH_ITER`, `THICKNESS`, `CURSOR_LIGHT`, `INK_OPACITY`, `INK_KNIT`, `PIXEL_BUDGET`, `TURN_FOLLOW`, `TURN_RETURN`. In `order-text.js`: `MAX_TURN`, `TURN_GRIP`. In `tshirt-look.js`: `TILE_*_MM`, `NORMAL_SCALE`, `KNIT_MIP_BLUR`, `KNIT_MIP_LEVELS`.
 
 ## Checking it
 

@@ -61,4 +61,17 @@ describe("createCloth", () => {
     const speed = cloth.v.reduce((s, val) => s + Math.abs(val), 0) / cloth.v.length;
     expect(speed).toBeLessThan(0.01);
   });
+
+  it("never lets a particle stray further from its target than the leash", () => {
+    const cloth = createCloth(rest, index, soft, { stray: 0.03 });
+    for (let f = 0; f < 30; f++) cloth.step(1 / 60, rest);
+    let worst = 0;
+    for (let f = 0; f < 60; f++) { // shake it a quarter turn each way, three times a second
+      const turned = turnY(rest, (Math.PI / 2) * Math.sin(f / 60 * 2 * Math.PI * 3));
+      cloth.step(1 / 60, turned);
+      for (let i = 0; i < N * N; i++) worst = Math.max(worst, Math.hypot(...[0, 1, 2].map((a) => cloth.x[i * 3 + a] - turned[i * 3 + a])));
+    }
+    expect(worst).toBeGreaterThan(0.029); // the shake does pull it to the end of the leash
+    expect(worst).toBeLessThan(0.0301);
+  });
 });

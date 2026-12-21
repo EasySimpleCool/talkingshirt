@@ -1,5 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TURN, caretX, turnGoal, viewOffset } from "../public/js/order-text.js";
+import { MAX_TURN, caretX, springTo, turnGoal, viewOffset } from "../public/js/order-text.js";
+
+describe("springTo", () => {
+  // Run the spring from rest at 1 toward 0 and return every [x, v] along the way.
+  const run = (dt, frames, rate = 12) => {
+    const steps = [[1, 0]];
+    for (let f = 0; f < frames; f++) steps.push(springTo(...steps.at(-1), 0, rate, dt));
+    return steps;
+  };
+
+  it("starts gently, never overshoots and arrives", () => {
+    const steps = run(1 / 60, 60);
+    expect(1 - steps[1][0]).toBeLessThan(0.02); // an ease at the same rate would already have moved 18%
+    for (const [x] of steps) expect(x).toBeGreaterThanOrEqual(0);
+    expect(steps.at(-1)[0]).toBeLessThan(1e-3);
+    expect(Math.abs(steps.at(-1)[1])).toBeLessThan(1e-2);
+  });
+
+  it("lands in the same place whatever the frame rate", () => {
+    expect(run(1 / 30, 6).at(-1)[0]).toBeCloseTo(run(1 / 120, 24).at(-1)[0], 6);
+  });
+});
 
 describe("turnGoal", () => {
   it("turns with the drag, further for the same drag on a smaller shirt", () => {

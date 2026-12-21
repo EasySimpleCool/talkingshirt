@@ -8,9 +8,13 @@ A WebGL 3D shirt that is the star of the ordering page. The typed word is printe
 
 ## Done (committed, verified headless)
 
+**Physics: the cloth sways behind the turn, 2026-12-21**
+
+- The turn now rotates the solver's targets instead of the mesh, so the collar and chest (and the word) turn with the drag and the loose hem follows late, swings and settles. Kept clean on purpose: tiny gravity, stiff bend, a spring for the swing back, a 30 mm leash (`CLOTH`, `TURN_FOLLOW` / `TURN_RETURN` in `order-shirt.js`; `stray` in `cloth.js`; `springTo()` in `order-text.js`). Reduced motion keeps the rigid turn. What was measured and why: `docs/3d-shirt.md`, "The cloth's motion".
+
 **Drag to turn, 2026-12-21**
 
-- In preview, a sideways drag turns the shirt up to 45° either way (a 90° cone toward the viewer, so the back never shows); it swings back to front on release and when going into edit. Preview only. Rigid: one `THREE.Group` rotates, eased toward a goal (`turnGoal()` in `order-text.js`, `TURN_EASE` in `order-shirt.js`); the page script owns the pointer gesture. Details in `docs/3d-shirt.md`, "Turning".
+- In preview, a sideways drag turns the shirt up to 45° either way (a 90° cone toward the viewer, so the back never shows); it swings back to front on release and when going into edit. Preview only. `turnGoal()` in `order-text.js` sets the goal; the page script owns the pointer gesture. (Built rigid: one `THREE.Group` rotating. The cloth took over the same day, above.) Details in `docs/3d-shirt.md`, "Turning".
 
 **Polish pass, 2026-12-21**
 
@@ -46,8 +50,8 @@ A WebGL 3D shirt that is the star of the ordering page. The typed word is printe
 
 ## Next, in order
 
-1. **Real-phone pass** (headless can't judge it): the keyboard opening and closing with the viewport-sized canvas, zoom smoothness and frame rate at 3x, how the knit and ink read, the mobile footer slide, and the turn (that a sideways swipe isn't swallowed by the browser, how the drag and the swing-back feel).
-2. **Physics, the endgame: a responsive shirt.** Next step: turn the solver's targets instead of the rigid group, so the loose cloth lags and sways behind the drag, then re-tune `CLOTH` and the softness map without bringing the armpit buckling back. Notes and the old sandbox's numbers: `docs/3d-shirt.md`, "Motion notes".
+1. **Real-phone pass** (headless can't judge it): the keyboard opening and closing with the viewport-sized canvas, zoom smoothness and frame rate at 3x, how the knit and ink read, the mobile footer slide, and the turn (that a sideways swipe isn't swallowed by the browser, how the drag and the swing-back feel). **Frame rate while turning matters most now**: the cloth steps every frame of a drag (4–7 ms on a desktop, untested on phones). If a phone stutters, try `substeps: 4` in `CLOTH` first.
+2. **Physics, the endgame: a responsive shirt.** The turn sways (above). Open: how much sway Quincey wants (`attachSoft` with `gravity`, `damping`, `stray`), and whether anything else should move the cloth (the intro rise, the zoom, a breeze).
 3. **Delete the stray local files** (untracked, not in git): `public/assets/models/shirt-V3.glb` (8 MB CLO Thick reference), `shirt-V5.glb` (abandoned export), `_incoming/shirt-V3-thick.glb` (a duplicate of V3).
 4. **KTX2** when real textures ship: UASTC for normal maps, ETC1S only for colour. Vendor `KTX2Loader` + transcoder from `three@0.187.0`.
 5. **Bundle** if load time still matters: one tree-shaken file instead of 13 requests (0.89 MB today).
