@@ -7,7 +7,6 @@
 @import "./components/size-select.css";
 @import "./components/footer.css";
 @import "./components/post.css";
-@import "./components/success-content.css";
 /* type.css loads last so .type-medium/.type-small win the font-family
    cascade against components like .button that declare
    `font-family: inherit` at equal specificity — those components fall
