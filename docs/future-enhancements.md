@@ -98,13 +98,35 @@ The files above will keep changing on `main`, so don't check them out wholesale.
 
 ### Before it's useful again
 
-- The caps read the GitHub orders log, so they need `GH_ORDERS_REPO` and `GH_TOKEN`, and they fail open when GitHub is down. The kill switch doesn't depend on GitHub.
+- The caps read the GitHub orders log, which is parked too (see Orders log, below). Count paid Checkout Sessions from Stripe instead; the kill switch never needed the log.
 - The held-shirts check only sees 100 open Stripe sessions, enough while caps are small.
-- The edge function would add a GitHub call per minute (cached). GitHub allows 5,000 requests an hour per token, and the webhook shares the same token.
+- The edge function would add a count call per minute (cached).
 
 ### Worth bringing back when
 
 A run of shirts is limited by what can be printed in a week, or you want to close orders without a deploy. The kill switch alone is small (`ordersDisabled` in `constants.js` plus a check in `create-checkout.js`) and can come back without the caps.
+
+## Orders log (parked 2026-12-22)
+
+A Stripe webhook (`checkout.session.completed`) appended each paid order (ref, text, size, pickup or delivery, phone) to `orders/orders.jsonl` in the private repo `EasySimpleCool/talkingshirt-orders`. Stripe already holds all of it: the text and size are on every payment's metadata. The first real paid order showed the cost: the GitHub token had expired unnoticed, so the order went unrecorded. It all lives on the git branch **`parked/orders-log`** (commit `c3858fe`).
+
+### What changed on `main` to take it out
+
+- Deleted `netlify/functions/stripe-webhook.js` and `netlify/tests/stripe-webhook.test.js`.
+- `netlify/functions/_shared/constants.js`: removed `ordersFileApi` and `readOrdersFile` (and their tests). `isPickup` stays, for the confirmation page.
+- `README.md`, `.env.example`, `.claude/CLAUDE.md`: removed `STRIPE_WEBHOOK_SECRET`, `GH_ORDERS_REPO` and `GH_TOKEN`.
+- Outside the repo: the Stripe webhook `we_1UpEA1…` is disabled (delete it in the dashboard), and those three variables are deleted from Netlify.
+
+### Bringing it back
+
+1. `git checkout parked/orders-log -- netlify/functions/stripe-webhook.js netlify/tests/stripe-webhook.test.js`, and re-add the two helpers to `constants.js` from that branch.
+2. In Stripe, create a live webhook to `https://talkingshirt.co/.netlify/functions/stripe-webhook` for `checkout.session.completed`, on the API version of the installed `stripe` package (`node_modules/stripe/cjs/apiVersion.js`). An old version may leave out `shipping_cost`, which `isPickup` reads.
+3. In Netlify, set `STRIPE_WEBHOOK_SECRET` (from that webhook), `GH_ORDERS_REPO` and `GH_TOKEN` (a fine-grained token with Contents read/write on the orders repo only), then redeploy.
+4. Note the token's expiry date: when it lapses, orders stop being recorded with no warning.
+
+### Worth bringing back when
+
+The order caps come back and need a count, or you want a record you own outside Stripe. Even then, counting paid Checkout Sessions from Stripe may be simpler than the log.
 
 ## Unused 3D shirt files (parked 2026-12-19)
 

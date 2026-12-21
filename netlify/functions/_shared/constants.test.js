@@ -1,24 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { orderTimezone, readOrdersFile, shopDate } from "./constants.js";
+import { orderTimezone, shopDate } from "./constants.js";
 
 let env;
 beforeEach(() => {
-  env = { GH_ORDERS_REPO: "owner/orders", GH_TOKEN: "t" };
+  env = {};
   globalThis.Netlify = { env: { get: (k) => env[k] } };
 });
 afterEach(() => {
-  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
-
-// GitHub returns file content as base64 of the UTF-8 bytes.
-function githubFile(text, extra = {}) {
-  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(text)));
-  return { content: b64, encoding: "base64", sha: "abc", ...extra };
-}
-
-function stubFetch(status, body) {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status })));
-}
 
 describe("shopDate", () => {
   it("is the shop's day, not UTC's", () => {
@@ -38,22 +28,5 @@ describe("orderTimezone", () => {
   it("uses a valid ORDER_TIMEZONE", () => {
     env.ORDER_TIMEZONE = " Australia/Perth ";
     expect(orderTimezone()).toBe("Australia/Perth");
-  });
-});
-
-describe("readOrdersFile", () => {
-  it("decodes non-ASCII text as UTF-8", async () => {
-    stubFetch(200, githubFile('{"text":"café 😀"}\n'));
-    expect((await readOrdersFile()).text).toBe('{"text":"café 😀"}\n');
-  });
-
-  it("treats a missing file as empty", async () => {
-    stubFetch(404, {});
-    expect(await readOrdersFile()).toEqual({ text: "", sha: undefined });
-  });
-
-  it("throws instead of returning empty content for files over 1 MB", async () => {
-    stubFetch(200, { content: "", encoding: "none", sha: "abc" });
-    await expect(readOrdersFile()).rejects.toThrow(/not inlined/);
   });
 });
