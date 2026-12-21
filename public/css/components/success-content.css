@@ -1,5 +1,7 @@
+/* Clear the fixed header with a margin, so the section keeps its own top
+   padding and the post lines up with the About panel's. */
 .success-main {
-  padding-top: var(--comp-section-md-height);
+  margin-top: var(--comp-section-md-height);
 }
 
 .home-link {
