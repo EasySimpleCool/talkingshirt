@@ -31,10 +31,12 @@ html {
    pattern on the input) — edit and the intro are chrome-free, which also
    hands the shirt the header's height back. padding transitions on the same drawer timing as
    the header/footer slides so the stage-resize and the slides stay in sync.
-   Body is pinned to the visual viewport (--vv-* set by JS) so the mobile
-   keyboard can't scroll the page away; the transform also makes body
-   the containing block for the fixed header, footer and About panel,
-   so they follow it. See docs/mobile-keyboard-bugs.md. */
+   Body stays full height, so in edit the shirt carries on under the
+   mobile keyboard and shows through it; only the word moves up to the
+   visible area (--chest-y on .stage). It follows the browser's shift
+   (--vv-top, set by JS) so the keyboard can't scroll the page away; the
+   transform also makes body the containing block for the fixed header,
+   footer and About panel, so they follow it. See docs/mobile-keyboard-bugs.md. */
 body {
   display: flex;
   flex-direction: column;
@@ -42,7 +44,7 @@ body {
   top: 0;
   left: 0;
   width: 100%;
-  height: var(--vv-height, 100%);
+  height: 100%;
   transform: translateY(var(--vv-top, 0px));
   padding-top: 0;
   padding-bottom: 0;
@@ -51,8 +53,7 @@ body {
      so following it late is what made the header jump. */
   transition:
     padding-top var(--output-motion-duration-base) var(--motion-ease-out),
-    padding-bottom var(--output-motion-duration-base) var(--motion-ease-out),
-    height var(--output-motion-duration-base) var(--motion-ease-out);
+    padding-bottom var(--output-motion-duration-base) var(--motion-ease-out);
 }
 
 body:has(.stage.is-zoomed-out) {
@@ -114,6 +115,9 @@ body:has(.stage.is-zoomed-out) {
   container-type: size;
   position: relative;
   overflow: hidden;
+  /* The word's row in edit: the middle of the part above the keyboard (--vv-height, the visible height,
+     set by JS). The % resolves where it's used, against the stage, so with no keyboard it's the middle. */
+  --chest-y: calc(var(--vv-height, 100%) / 2);
 }
 
 /* --------------------------- T-shirt rise --------------------------
@@ -129,7 +133,7 @@ body:has(.stage.is-zoomed-out) {
    scale) so the cqw chest text follows the shirt. */
 .tshirt-container {
   position: absolute;
-  top: 50%;
+  top: var(--chest-y);
   left: 50%;
   width: var(--tshirt-size);
   aspect-ratio: 1 / 1;
@@ -405,7 +409,7 @@ body:has(.stage.is-zoomed-out) {
 /* Count sits 24px above the typed word (desktop and mobile alike); --chest-text-height is the text's
    height, set by the inline script. */
 .char-count {
-  bottom: calc(50% + var(--chest-text-height, 0px) / 2 + var(--output-number-static-24));
+  bottom: calc(100% - var(--chest-y) + var(--chest-text-height, 0px) / 2 + var(--output-number-static-24));
   color: var(--output-color-bg-alt);
   white-space: nowrap;
   pointer-events: none;
@@ -435,7 +439,7 @@ body:has(.stage.is-zoomed-out) {
   /* Clear sits 24px below the typed word (desktop and mobile alike); the pencil keeps the stage-edge
      bottom above, since it belongs to preview, not edit. */
   bottom: auto;
-  top: calc(50% + var(--chest-text-height, 0px) / 2 + var(--output-number-static-24));
+  top: calc(var(--chest-y) + var(--chest-text-height, 0px) / 2 + var(--output-number-static-24));
 }
 
 .edit-toggle {

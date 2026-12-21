@@ -9,8 +9,8 @@
   left: 0;
   right: 0;
   z-index: 1100;
-  /* Own compositor layer: body's height animates on every keyboard open
-     and close, and that shouldn't repaint the header's masked icons. */
+  /* Own compositor layer: body's padding animates on every switch to
+     and from preview, and that shouldn't repaint the header's masked icons. */
   will-change: transform;
 }
 

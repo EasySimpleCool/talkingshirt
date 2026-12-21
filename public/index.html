@@ -45,13 +45,15 @@
     <link rel="modulepreload" href="/js/vendor/three-min/addons/loaders/GLTFLoader.js" />
     <link rel="preload" href="/assets/models/shirt.glb" as="fetch" crossorigin />
     <script>
-      // Pin the page to the visible area: the keyboard covers the page in
-      // every browser (resizes-visual), and body follows --vv-* in CSS.
+      // Track the visible area: the keyboard covers the page in every
+      // browser (resizes-visual). Body stays full height (the shirt shows
+      // through the keyboard) and follows --vv-top; --vv-height, the height
+      // above the keyboard, places the word (--chest-y in CSS).
       const vv = window.visualViewport;
       const kb = navigator.virtualKeyboard;
       if (vv) {
         const root = document.documentElement;
-        // shortcut: skipped while pinch-zoomed so body doesn't shrink to the zoomed area; revisit if zoomed typing breaks.
+        // shortcut: skipped while pinch-zoomed so the word doesn't chase the zoomed area; revisit if zoomed typing breaks.
         const zoomed = () => Math.abs(vv.scale - 1) > 0.01;
         const pin = () => {
           if (zoomed()) return;
@@ -59,8 +61,8 @@
           root.style.setProperty("--vv-top", `${vv.offsetTop}px`);
         };
         // Chrome/Edge: the keyboard overlays the page without moving it and
-        // reports its height as it starts sliding, so the CSS height
-        // transition runs alongside it instead of after a scroll jump.
+        // reports its height as it starts sliding, so the word's eased
+        // move runs alongside it instead of after a scroll jump.
         if (kb) {
           kb.overlaysContent = true;
           kb.addEventListener("geometrychange", pin);
@@ -68,7 +70,7 @@
         vv.addEventListener("resize", pin);
         vv.addEventListener("scroll", pin);
         // Safari only reports the close once the keyboard has gone, so
-        // start growing back to full height as soon as the field blurs.
+        // start moving the word back as soon as the field blurs.
         // Height only: the top keeps following the browser, so a view
         // that is still shifted doesn't throw the header off screen.
         document.addEventListener("focusout", () => {
