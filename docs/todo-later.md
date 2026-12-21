@@ -13,7 +13,7 @@ Written 2026-12-19. Things that can wait. Parked features (order limits, design 
 - [x] Old branches: 5 merged local and 7 merged remote deleted. Three unmerged remote branches kept (they hold unique commits): `claude/auto-focus-input-animation-f79uuv`, `claude/remove-emoji-input-xa201l`, `claude/tshirt-positioning-c4z5ew` — delete if you don't want that work.
 - [ ] Make `/` fully static. The home edge function now only sets the price on the button and a failed checkout's notice. The label could live in `index.html` and the notice be read in the page, which removes the edge function and `deno.lock`.
 - [ ] Delete or shrink `docs/tshirt-align.png` (546 KB, a leftover from the PNG shirt; nothing uses it).
-- [x] The GitHub orders log is removed (2026-12-22): Stripe already records each order, and its token had expired unnoticed. What it was for, a Figma gang sheet, is parked in `future-enhancements.md`. Left for you: delete the disabled Stripe webhook, revoke the old GitHub token, and archive the `talkingshirt-orders` repo.
+- [x] The GitHub orders log is removed (2026-12-22): Stripe already records each order, and its token had expired unnoticed. What it was for, a Figma gang sheet, is parked in `future-enhancements.md`. The Stripe webhook is deleted. Left for you: revoke the old GitHub token, and archive the `talkingshirt-orders` repo.
 - [ ] Confirm the checkout rate limit actually enforces (20 requests a minute per IP). It has only been checked to exist.
 
 ## 3D shirt

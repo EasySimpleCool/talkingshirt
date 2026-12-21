@@ -133,7 +133,7 @@ Run it per print batch, on demand or on a weekly schedule.
 - **Expiring tokens:** fine-grained GitHub tokens expire with no warning. Anything that depends on one needs its expiry date written down.
 - **Pickup or delivery:** `isPickup` in `constants.js` (the free shipping line).
 - **The removed code:** the webhook (signature check on the raw body, safe against Stripe's retries) is in history: `git show c3858fe:netlify/functions/stripe-webhook.js`.
-- **Outside the repo:** the Stripe webhook `we_1UpEA1…` is disabled (delete it in the dashboard), and `STRIPE_WEBHOOK_SECRET`, `GH_ORDERS_REPO` and `GH_TOKEN` are deleted from Netlify.
+- **Outside the repo:** the Stripe webhook is deleted (the account has none), and `STRIPE_WEBHOOK_SECRET`, `GH_ORDERS_REPO` and `GH_TOKEN` are deleted from Netlify.
 
 ## Unused 3D shirt files (parked 2026-12-19)
 
