@@ -56,6 +56,17 @@ body {
     padding-bottom var(--output-motion-duration-base) var(--motion-ease-out);
 }
 
+/* Firefox (iPhone and Android) draws nothing under the keyboard (the page script adds .kb-shrinks), so there body
+   shrinks to the visible area as before and eases back, keeping the close animation where it can be seen.
+   --chest-y needs no change: the stage is the visible height, so it is still the middle. */
+.kb-shrinks body {
+  height: var(--vv-height, 100%);
+  transition:
+    padding-top var(--output-motion-duration-base) var(--motion-ease-out),
+    padding-bottom var(--output-motion-duration-base) var(--motion-ease-out),
+    height var(--output-motion-duration-base) var(--motion-ease-out);
+}
+
 body:has(.stage.is-zoomed-out) {
   padding-top: var(--comp-section-md-height);
   padding-bottom: var(--comp-section-md-height);
