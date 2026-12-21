@@ -98,7 +98,7 @@ The files above will keep changing on `main`, so don't check them out wholesale.
 
 ### Before it's useful again
 
-- The caps read the GitHub orders log, which is parked too (see Orders log, below). Count paid Checkout Sessions from Stripe instead; the kill switch never needed the log.
+- The caps read the GitHub orders log, which is removed (see Gang sheet, below). Count paid Checkout Sessions from Stripe instead; the kill switch never needed the log.
 - The held-shirts check only sees 100 open Stripe sessions, enough while caps are small.
 - The edge function would add a count call per minute (cached).
 
@@ -106,27 +106,34 @@ The files above will keep changing on `main`, so don't check them out wholesale.
 
 A run of shirts is limited by what can be printed in a week, or you want to close orders without a deploy. The kill switch alone is small (`ordersDisabled` in `constants.js` plus a check in `create-checkout.js`) and can come back without the caps.
 
-## Orders log (parked 2026-12-22)
+## Gang sheet from Stripe orders (idea, parked 2026-12-22)
 
-A Stripe webhook (`checkout.session.completed`) appended each paid order (ref, text, size, pickup or delivery, phone) to `orders/orders.jsonl` in the private repo `EasySimpleCool/talkingshirt-orders`. Stripe already holds all of it: the text and size are on every payment's metadata. The first real paid order showed the cost: the GitHub token had expired unnoticed, so the order went unrecorded. It all lives on the git branch **`parked/orders-log`** (commit `c3858fe`).
+The goal: paid orders turn into a vinyl-cut gang sheet in Figma without retyping anything. Nothing is built yet.
 
-### What changed on `main` to take it out
+The GitHub orders log was the first step towards this and is now removed: a Stripe webhook appended each paid order to `orders/orders.jsonl` in the private repo `talkingshirt-orders`. It only duplicated Stripe, and on the first real paid order its GitHub token had expired unnoticed, so the order went unrecorded. Stripe is the record now: the text and size are on every payment's metadata.
 
-- Deleted `netlify/functions/stripe-webhook.js` and `netlify/tests/stripe-webhook.test.js`.
-- `netlify/functions/_shared/constants.js`: removed `ordersFileApi` and `readOrdersFile` (and their tests). `isPickup` stays, for the confirmation page.
-- `README.md`, `.env.example`, `.claude/CLAUDE.md`: removed `STRIPE_WEBHOOK_SECRET`, `GH_ORDERS_REPO` and `GH_TOKEN`.
-- Outside the repo: the Stripe webhook `we_1UpEA1…` is disabled (delete it in the dashboard), and those three variables are deleted from Netlify.
+### The plan
 
-### Bringing it back
+1. **Read** paid orders straight from Stripe: Checkout Sessions with `payment_status: "paid"` and a `metadata.custom_text`, and no `metadata.printed`. A session without `custom_text` isn't one of ours (a Payment Link, a dashboard test).
+2. **Build** the sheet in Figma: each word in the shirt's font at print size, packed to the sheet width, mirrored for heat-transfer vinyl, each labelled with its ref and size. The ref is the session ID's last 6 characters, upper-cased. Figma's REST API can't create layers, so this runs through the Figma connector (plugin API), or a Figma plugin for no-Claude automation.
+3. **Mark** them printed: set `metadata.printed` (the date) on each session, so the next sheet skips them.
 
-1. `git checkout parked/orders-log -- netlify/functions/stripe-webhook.js netlify/tests/stripe-webhook.test.js`, and re-add the two helpers to `constants.js` from that branch.
-2. In Stripe, create a live webhook to `https://talkingshirt.co/.netlify/functions/stripe-webhook` for `checkout.session.completed`, on the API version of the installed `stripe` package (`node_modules/stripe/cjs/apiVersion.js`). An old version may leave out `shipping_cost`, which `isPickup` reads.
-3. In Netlify, set `STRIPE_WEBHOOK_SECRET` (from that webhook), `GH_ORDERS_REPO` and `GH_TOKEN` (a fine-grained token with Contents read/write on the orders repo only), then redeploy.
-4. Note the token's expiry date: when it lapses, orders stop being recorded with no warning.
+Run it per print batch, on demand or on a weekly schedule.
 
-### Worth bringing back when
+### Decide before building
 
-The order caps come back and need a count, or you want a record you own outside Stripe. Even then, counting paid Checkout Sessions from Stripe may be simpler than the log.
+- Sheet width and maximum length (Cricut mat or plotter roll).
+- The real print width, and whether it changes with shirt size (the 3D shirt draws a 20 cm print box).
+- Mirrored HTV? Weeding borders, and the spacing between words.
+- An existing Figma template, or a new one.
+
+### Kept from the orders log
+
+- **Webhook API versions:** Stripe renders events in the webhook's own API version, not the code's. This account's default is `2019-03-14`, where a Checkout Session has `shipping_rate` and no `shipping_cost` (which `isPickup` reads). Any new webhook should use the installed SDK's version (`node_modules/stripe/cjs/apiVersion.js`).
+- **Expiring tokens:** fine-grained GitHub tokens expire with no warning. Anything that depends on one needs its expiry date written down.
+- **Pickup or delivery:** `isPickup` in `constants.js` (the free shipping line).
+- **The removed code:** the webhook (signature check on the raw body, safe against Stripe's retries) is in history: `git show c3858fe:netlify/functions/stripe-webhook.js`.
+- **Outside the repo:** the Stripe webhook `we_1UpEA1…` is disabled (delete it in the dashboard), and `STRIPE_WEBHOOK_SECRET`, `GH_ORDERS_REPO` and `GH_TOKEN` are deleted from Netlify.
 
 ## Unused 3D shirt files (parked 2026-12-19)
 
