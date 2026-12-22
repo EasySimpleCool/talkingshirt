@@ -26,6 +26,12 @@ html {
   touch-action: manipulation;
 }
 
+/* Zoomed in, the page behind the stage is the shirt's colour, so a strip the keyboard uncovers (Firefox on
+   iPhone) blends in instead of flashing white. */
+html:has(.stage.intro-done:not(.is-zoomed-out)) {
+  background: var(--output-color-tshirt-body);
+}
+
 /* Body reserves space for the fixed header and footer only in preview
    (.is-zoomed-out: the field lost focus holding 3+ characters, see the
    pattern on the input) — edit and the intro are chrome-free, which also
@@ -57,10 +63,9 @@ body {
     padding-bottom var(--output-motion-duration-base) var(--motion-ease-out);
 }
 
-body:has(.stage.is-zoomed-out) {
+body:has(.stage.is-zoomed-out:not(.is-moving)) {
   padding-top: var(--comp-section-md-height);
   padding-bottom: var(--comp-section-md-height);
-  transition-delay: var(--zoom-wait, 0s);
 }
 
 :root {
@@ -448,29 +453,14 @@ body:has(.stage.is-zoomed-out) {
   --icon-text-color: var(--output-color-fg-alt);
 }
 
-.stage.intro-done:not(.is-zoomed-out):has(.chest-text:focus) .char-count,
-.stage.intro-done:not(.is-zoomed-out):has(.chest-text:focus:not(:placeholder-shown)) .clear-text,
-.stage.is-zoomed-out .edit-toggle {
+/* .is-moving (the inline script) runs from the tap until the keyboard has settled and the shirt has landed.
+   The controls, header and footer leave as it starts and come in when it ends. */
+.stage.intro-done:not(.is-zoomed-out, .is-moving):has(.chest-text:focus) .char-count,
+.stage.intro-done:not(.is-zoomed-out, .is-moving):has(.chest-text:focus:not(:placeholder-shown)) .clear-text,
+.stage.is-zoomed-out:not(.is-moving) .edit-toggle {
   opacity: 1;
   visibility: visible;
-  transition-delay: var(--zoom-wait, 0s);
-}
-
-/* The fade-in waits for a running zoom to land (the inline script holds
-   .is-zooming for its duration), and so do the header and footer drawers and
-   the space body reserves for them, so the wait is set on body. Typing, with no zoom, fades in at once, and
-   fading out never waits. The count and clear check the mode class as well
-   as focus because :focus matches before the focus handler runs, which would
-   start their fade before .is-zooming is set. */
-body:has(.stage.is-zooming) {
-  --zoom-wait: var(--output-motion-duration-slow);
-}
-
-/* A reduced-motion zoom is instant, so there is nothing to wait for. */
-@media (prefers-reduced-motion: reduce) {
-  body:has(.stage.is-zooming) {
-    --zoom-wait: 0s;
-  }
+  transition-delay: 0s;
 }
 
 /* Leaving edit for preview: snap the count + clear out at once, so they don't hang at the big-text spot
@@ -526,11 +516,11 @@ body:has(.stage.is-zooming) {
   pointer-events: none;
 }
 
-.order-form:has(.stage.is-zoomed-out) .footer-slider {
+.order-form:has(.stage.is-zoomed-out:not(.is-moving)) .footer-slider {
   opacity: 1;
   translate: 0 0;
   visibility: visible;
-  transition-delay: var(--zoom-wait, 0s);
+  transition-delay: 0s;
   pointer-events: auto;
 }
 
@@ -549,10 +539,10 @@ body:has(.stage.is-zooming) {
     visibility 0s linear var(--output-motion-duration-base);
 }
 
-body:has(.stage.is-zoomed-out) .header--fixed {
+body:has(.stage.is-zoomed-out:not(.is-moving)) .header--fixed {
   transform: translateY(0);
   visibility: visible;
-  transition-delay: var(--zoom-wait, 0s);
+  transition-delay: 0s;
 }
 
 .about-toggle:checked ~ .order-form .stage,

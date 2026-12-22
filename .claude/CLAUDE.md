@@ -28,12 +28,26 @@ The t-shirt mockup, the scroll-to-shirt interaction, and the type-on-shirt behav
 
 This is a **deliberate, documented exception — not a violation.** Do not refactor it to follow the layout system.
 
+### States and moves (use these names)
+
+| State | What it is |
+|---|---|
+| **Intro** | The typewriter, before the shirt can be used |
+| **Prompt** | Zoomed in, "Tap & type", keyboard closed |
+| **Ready** | Zoomed in, keyboard open, nothing typed |
+| **Edit** | Zoomed in, keyboard open, something typed |
+| **Preview** | Zoomed out, with the header, footer and pencil (`.is-zoomed-out`) |
+
+Moves: **Start** (Prompt → Ready), **Back** (Ready → Prompt), **Done** (Edit → Preview), **Change** (Preview → Edit). Typing or clearing switches Ready and Edit with no move. A word that is too short to order goes back to Prompt instead of Preview.
+
+Every move runs in three beats, the same in every browser: **keyboard, shirt, controls** (`keyboardSettled`, then `move` in `public/index.html`). `.is-moving` is on until the shirt lands; the old controls leave as it starts, the new ones enter when it ends. iOS only opens the keyboard inside the tap, so nothing can run before it.
+
 ### How the shirt moves (read before changing motion)
 
-- Mode lives on `.stage`: `is-zoomed-out` means **preview** (a leftover name), and `.is-zooming` is held for the zoom's duration.
+- Mode lives on `.stage`: `is-zoomed-out` means **preview** (a leftover name).
 - `.tshirt-container` is anchored on the chest row with a fixed transform; only `width` and `top` animate, so the word travels a straight line. A transform that changes with the width bends the path into an arc.
 - Size the preview shirt from viewport units, never from the live stage height (`cqh`): phones report the keyboard closing late, so the shirt shrinks far too small and then springs back.
-- Durations and easing come from the `--output-motion-*` tokens (fast 150ms, base 300ms, slow 600ms). Fades use fast and linear. Leaving edit runs in order in every browser: the keyboard closes (`keyboardGone`), the shirt zooms out, then the header, footer and pencil enter (`--zoom-wait`).
+- Durations and easing come from the `--output-motion-*` tokens (fast 150ms, base 300ms, slow 600ms). Fades use fast and linear.
 - `:focus` matches before the focus handler runs, so rules that depend on the mode also test `:not(.is-zoomed-out)`.
 - A hit-area ring must sit behind its input (`z-index: -1`), or clicks never reach the input.
 

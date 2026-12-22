@@ -9,7 +9,15 @@ Open animation problems, what's known about each, and the fixes considered. Read
 (`FxiOS` in the user agent). It runs on WebKit like Safari, not on Gecko, so Firefox for Android notes
 don't apply to it.
 
-### Update 2026-12-22 (later): wait for the keyboard, in every browser (not yet tested on the phone)
+### Update 2026-12-22 (latest): every move waits for the keyboard (not yet tested on the phone)
+
+- Start, Back, Done and Change (named in `.claude/CLAUDE.md`) now share one path: keyboard, shirt, controls.
+- `keyboardGone` became `keyboardSettled` (opening too: 120 ms without a change, capped at 800 ms), and
+  `.is-zooming` and `--zoom-wait` became `.is-moving`, which ends when the shirt's own transitions finish.
+- **Known limit:** on a touch device with a hardware keyboard, nothing reports an opening, so Start and Change
+  wait the full 800 ms.
+
+### Update 2026-12-22 (later): wait for the keyboard, in every browser (extended above)
 
 - The `FxiOS`-only hold (`754214f`) didn't fix it on the phone. Quincey asked for one approach with no Firefox
   special case, so the sniffing and `.kb-shrinks` are gone.

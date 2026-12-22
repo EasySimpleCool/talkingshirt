@@ -51,9 +51,9 @@
       // above the keyboard, places the word (--chest-y in CSS).
       const vv = window.visualViewport;
       const kb = navigator.virtualKeyboard;
-      // Set on every blur: resolves once the keyboard has closed (at once if
-      // none was up), to false if a field was focused again meanwhile.
-      let keyboardGone = Promise.resolve(true);
+      // Set each time the shirt's field gains or loses focus: resolves once the
+      // keyboard has finished opening or closing (at once if there is none).
+      let keyboardSettled = Promise.resolve();
       if (vv) {
         const root = document.documentElement;
         // shortcut: skipped while pinch-zoomed so the word doesn't chase the zoomed area; revisit if zoomed typing breaks.
@@ -63,45 +63,48 @@
         // had before it (--page-height): in some browsers (Firefox on iPhone)
         // viewport units shrink with the keyboard.
         let before = 0; // the visible height before the keyboard; 0 when nothing is held
-        let leaving = null; // the running wait
+        let moving = null; // the running wait
         const pin = () => {
           if (zoomed()) return;
-          // Leaving the field, the word holds still until the keyboard has gone.
-          if (!leaving) root.style.setProperty("--vv-height", `${visible()}px`);
+          // The word holds still until the keyboard has settled.
+          if (!moving) root.style.setProperty("--vv-height", `${visible()}px`);
           root.style.setProperty("--vv-top", `${vv.offsetTop}px`);
         };
-        document.addEventListener("focusin", () => {
-          leaving = null;
-          if (before) return;
-          before = visible();
-          root.style.setProperty("--page-height", `${root.clientHeight}px`);
-        });
-        // Browsers report the close differently: Chrome as it starts, Safari
-        // once at the end, Firefox on iPhone step by step. So wait for the full
-        // height, or for 120ms without a change (iOS 26 may stop just short of
-        // it), and never longer than 800ms.
-        const closed = async () => {
-          const wait = (leaving = {});
-          const end = performance.now() + 800;
-          let last = visible(), moved = 0;
-          while (visible() < before - 1) {
-            await new Promise(requestAnimationFrame);
-            if (leaving !== wait) return false;
-            const now = performance.now();
-            if (visible() !== last) { last = visible(); moved = now; }
-            if (now > end || (moved && now - moved > 120)) break;
+        const touch = !matchMedia("(hover: hover) and (pointer: fine)").matches;
+        // Browsers report the keyboard differently: Chrome as it starts moving,
+        // Safari once, Firefox on iPhone step by step. So wait for 120ms without
+        // a change (closing also ends at the full height), never longer than 800ms.
+        const settle = async (opening) => {
+          const run = (moving = {});
+          if (opening && !before) {
+            before = visible();
+            root.style.setProperty("--page-height", `${root.clientHeight}px`);
           }
-          leaving = null;
-          before = 0;
-          root.style.removeProperty("--page-height");
+          const end = performance.now() + 800;
+          let last = visible(), changed = 0;
+          while (opening ? touch : visible() < before - 1) {
+            await new Promise(requestAnimationFrame);
+            if (moving !== run) return;
+            const now = performance.now();
+            if (visible() !== last) { last = visible(); changed = now; }
+            if (now > end || (changed && now - changed > 120)) break;
+          }
+          moving = null;
+          if (!opening) {
+            before = 0;
+            root.style.removeProperty("--page-height");
+          }
           pin();
-          return true;
         };
-        // Capture, so it is set before the field's own blur handlers run.
-        document.addEventListener("blur", (e) => { if (e.target !== document) keyboardGone = closed(); }, true);
+        // Capture, so it is set before the field's own focus and blur handlers run.
+        for (const type of ["focus", "blur"]) {
+          document.addEventListener(type, (e) => {
+            if (e.target.matches?.(".chest-text")) keyboardSettled = settle(type === "focus");
+          }, true);
+        }
         // Chrome/Edge: the keyboard overlays the page without moving it and
-        // reports its height as it starts sliding, so the word's eased
-        // move runs alongside it instead of after a scroll jump.
+        // reports its height as it starts sliding, so the wait above is
+        // short there and the page never jumps.
         if (kb) {
           kb.overlaysContent = true;
           kb.addEventListener("geometrychange", pin);
@@ -190,23 +193,25 @@
         input.addEventListener("blur", sync);
         input.addEventListener("focus", syncShirt);
         input.addEventListener("blur", syncShirt);
-        // Two modes on the stage class. Editing: the shirt is zoomed in and the
-        // field focused (tap the shirt text or the pencil). Preview: zoomed out
-        // with the footer, once the field loses focus holding 3+ characters.
-        // Enter and the mobile "Done" blur the field, so they land in preview too.
-        // Leaving runs in order: the keyboard closes, the shirt zooms out, then
-        // the header, footer and pencil come in. .is-zooming holds those (and
-        // the count and clear) back for the zoom's duration (landing.css).
-        const zoomMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--output-motion-duration-slow"));
-        let zooming;
-        const preview = (on) => {
-          if (stage.classList.contains("is-zoomed-out") === on) return;
-          stage.classList.toggle("is-zoomed-out", on);
-          stage.classList.add("is-zooming");
-          clearTimeout(zooming);
-          zooming = setTimeout(() => stage.classList.remove("is-zooming"), zoomMs);
-          if (!on) endTurn(); // editing needs the word back under the input
+        // The states (named in .claude/CLAUDE.md): Prompt, Ready and Edit are
+        // zoomed in; Preview (.is-zoomed-out) is zoomed out with the header and
+        // footer, once the field loses focus holding 3+ characters. Enter and the
+        // mobile "Done" blur the field, so they land in Preview too.
+        // Every move between them runs in the same order: the keyboard, the
+        // shirt, then the controls. .is-moving hides the controls (header,
+        // footer, pencil, count, clear) until the shirt has landed (landing.css).
+        const container = document.querySelector(".tshirt-container");
+        const move = async (e) => {
+          const run = keyboardSettled;
+          stage.classList.add("is-moving");
+          await run;
+          if (run !== keyboardSettled) return; // a newer move took over
+          const preview = e.type === "blur" && stage.classList.contains("intro-done") && input.validity.valid;
+          stage.classList.toggle("is-zoomed-out", preview);
+          if (!preview) endTurn(); // editing needs the word back under the input
           syncShirt();
+          await Promise.allSettled(container.getAnimations().map((a) => a.finished));
+          if (run === keyboardSettled) stage.classList.remove("is-moving");
         };
         // Preview only: drag sideways to turn the shirt, up to 45° either way so its back never shows
         // (order-text.js); it swings back to face front on release. A press on the word, the pencil or
@@ -234,10 +239,8 @@
         for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
           stage.addEventListener(type, (e) => { if (turning?.id === e.pointerId) endTurn(); });
         }
-        input.addEventListener("focus", () => preview(false));
-        input.addEventListener("blur", async () => {
-          if (await keyboardGone && stage.classList.contains("intro-done") && input.validity.valid) preview(true);
-        });
+        input.addEventListener("focus", move);
+        input.addEventListener("blur", move);
         // Going into editing puts the caret at the end of the word, never a
         // selection, unless a mouse press on the word says where (caretAt).
         // preventScroll: a native focus makes the browser scroll the page to
