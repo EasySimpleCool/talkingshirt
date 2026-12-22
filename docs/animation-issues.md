@@ -5,9 +5,25 @@ Open animation problems, what's known about each, and the fixes considered. Read
 
 ## Firefox on iPhone: janky zoom-out when the field blurs
 
-**Status:** open (2026-12-21). Quincey tests on an iPhone, so "Firefox" here is Firefox for iOS
+**Status:** white box explained and closed, not ours to fix (2026-12-22): Firefox paints it when its address bar is at
+the bottom. Confirmed on the iPhone: with the bar at the top it's gone. Quincey tests on an iPhone, so "Firefox" here is Firefox for iOS
 (`FxiOS` in the user agent). It runs on WebKit like Safari, not on Gecko, so Firefox for Android notes
 don't apply to it.
+
+### Cause of the white box, from Firefox's source (2026-12-22)
+
+Read on the `main` branch of `mozilla-mobile/firefox-ios`; the App Store version may differ slightly.
+
+- **Firefox paints it, not the page.** With the address bar at the bottom, `adjustBottomSearchBarForKeyboard()`
+  (`BrowserViewController.swift`) adds a "keyboard spacer" as tall as the keyboard and shrinks the web view above
+  it. `BaseAlphaStackView.applyTheme` fills it with Firefox's own theme colour. No page CSS or JS can reach it.
+- **With the address bar at the top there is no spacer** (`shouldPushAboveKeyboardContainer` is false). Confirmed
+  on the iPhone: with the bar at the top, the site looks perfect.
+- **Why ozbargain.com.au can look see-through (inferred):** `updateToolbarTranslucency()` clears that background only
+  when the toolbar is minimised by scrolling and the page is taller than the screen. Ours never scrolls.
+- **Known and unfixed:** issue 17929 (`innerHeight` changes with the keyboard, open since 2023) and issue 11574
+  (`svh` and `lvh` act like `dvh`, open since 2022).
+- So the white box is not ours to fix. The order of the beats and `--page-height` still matter, as the page does shrink.
 
 ### Update 2026-12-22 (latest): every move waits for the keyboard (not yet tested on the phone)
 
@@ -125,6 +141,10 @@ On close, three things run at once while that frame grows step by step:
 
 ### Sources
 
+- [firefox-ios: BrowserViewController.swift](https://github.com/mozilla-mobile/firefox-ios/blob/main/firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift)
+- [firefox-ios: BaseAlphaStackView.swift](https://github.com/mozilla-mobile/firefox-ios/blob/main/firefox-ios/Client/Frontend/Components/BaseAlphaStackView.swift)
+- [firefox-ios issue #17929: innerHeight changes with the keyboard](https://github.com/mozilla-mobile/firefox-ios/issues/17929)
+- [firefox-ios issue #11574: viewport units](https://github.com/mozilla-mobile/firefox-ios/issues/11574)
 - [Usernode-Labs PR #605: let WebKit make room for the keyboard instead of resizing the web view](https://github.com/Usernode-Labs/flutter-mobile-app/pull/605)
 - [WKWebView gotchas on iOS](https://takazudomodular.com/pj/zudo-tauri/docs/mobile/wkwebview-gotchas/)
 - [WebKit bug 259902](https://bugs.webkit.org/show_bug.cgi?id=259902)

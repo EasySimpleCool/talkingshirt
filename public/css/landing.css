@@ -26,12 +26,6 @@ html {
   touch-action: manipulation;
 }
 
-/* Zoomed in, the page behind the stage is the shirt's colour, so a strip the keyboard uncovers (Firefox on
-   iPhone) blends in instead of flashing white. */
-html:has(.stage.intro-done:not(.is-zoomed-out)) {
-  background: var(--output-color-tshirt-body);
-}
-
 /* Body reserves space for the fixed header and footer only in preview
    (.is-zoomed-out: the field lost focus holding 3+ characters, see the
    pattern on the input) — edit and the intro are chrome-free, which also
