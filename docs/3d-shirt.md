@@ -16,7 +16,7 @@ The GLB that CLO exports is the shipped asset. Nothing converts, simplifies, rep
 - `public/js/cloth.js`: the XPBD cloth solver. Plain JS. Tested in `scripts/cloth.test.js`.
 - `public/js/shirt-shell.js`: three-free geometry maths: `smoothShirt` and `buildShell` (thickness). Tested in `scripts/shirt-shell.test.js`. `public/js/shirt-thickness.js` wraps the shell in three meshes.
 - `public/js/tshirt-look.js`: colour and sheen from the tokens, and the tiled knit with its hand-built mip levels.
-- `public/js/vendor/three/`: a pinned, untouched copy of three.js 0.187.0 from npm, plus the addons used (GLTFLoader with BufferGeometryUtils and SkeletonUtils, RoomEnvironment). **Never edit these.**
+- `vendor/three/` (outside `public/`, so it isn't deployed): a pinned, untouched copy of three.js 0.187.0 from npm, plus the addons used (GLTFLoader with BufferGeometryUtils and SkeletonUtils, RoomEnvironment). **Never edit these.**
 - `public/js/vendor/three-min/`: the minified copy the page actually loads (2.3 MB → 0.84 MB), built from the folder above by `npm run three:min` (`scripts/three-min.mjs`, esbuild). `npm test` fails if it is out of date. To move to a new three release: `npm pack three@<version>`, copy the same files into `vendor/three/` keeping the layout, run `npm run three:min`, commit both.
 - `scripts/model/`: `shirt-pieces.mjs` (reads a CLO GLB in Node for the tests) and `bench-cloth.mjs` (times the solver on an export).
 
@@ -60,7 +60,7 @@ What keeps it a clean tee instead of a buckling cloth sim. Each was measured by 
 
 Today's numbers: a drag to the stop strays the hem about 20 mm, the release about 30 mm (the leash), still again about a second after letting go.
 
-Costs and limits: the solver takes 4–7 ms a frame on a desktop CPU at 5,384 points (`scripts/model/bench-cloth.mjs`), and the thickness is rebuilt every frame the cloth moves. **Phones are untested**; a slow one will drop frames while turning, and then the motion slows down instead of jumping (the frame time is capped). First lever if so: `substeps: 4` in `CLOTH` halves the solver's cost for slightly sharper folds. No collisions or self-collision. `step(dt, target, wind)` also takes a breeze, unused.
+Costs and limits: the solver takes 4–7 ms a frame on a desktop CPU at 5,384 points (`scripts/model/bench-cloth.mjs`), and the thickness is rebuilt every frame the cloth moves. **Phones are untested**; a slow one will drop frames while turning, and then the motion slows down instead of jumping (the frame time is capped). First lever if so: `substeps: 4` in `CLOTH` halves the solver's cost for slightly sharper folds. No collisions or self-collision. `step(dt, target, side)` also takes a sideways push on the loose cloth.
 
 History: the deleted `cloth.html` sandbox first drove the solver this way (drag to spin, a Breeze toggle, feel presets); it is in git history at `56d8ccb^:public/cloth.html`. What made that first version twitch, and what fixed it (measured by replaying a human-paced flick with uneven frame and pointer timing):
 

@@ -1,5 +1,5 @@
 // Minifies the vendored three.js into public/js/vendor/three-min, which is what the page loads.
-// public/js/vendor/three stays the untouched copy from npm (three 0.187.0 ships no minified build);
+// vendor/three (outside public/, so it isn't deployed) stays the untouched copy from npm (three 0.187.0 ships no minified build);
 // this only strips whitespace and shortens names, about a third of the size.
 //
 //   npm run three:min              rebuild the minified copy
@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { transform } from "esbuild";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SRC = join(ROOT, "public/js/vendor/three");
+const SRC = join(ROOT, "vendor/three");
 const OUT = join(ROOT, "public/js/vendor/three-min");
 
 // Only what the page imports. The names and layout are kept, so the files' own relative imports

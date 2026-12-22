@@ -13,7 +13,8 @@ const CHECKOUT_NOTICE = "Try again";
 function rewriteOrderButton(html) {
   return html.replace(
     /<button([^>]*class="button[^"]*"[^>]*)>[^<]*<\/button>/,
-    `<button$1>Order | $${UNIT_AMOUNT_CENTS / 100}</button>`,
+    // A function, not a string: in a replacement string "$1" in a price like $15 means the first group.
+    (_, attrs) => `<button${attrs}>Order | $${UNIT_AMOUNT_CENTS / 100}</button>`,
   );
 }
 

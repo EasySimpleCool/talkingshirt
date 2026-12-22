@@ -48,6 +48,7 @@ const INK_KNIT = 1.5;
 // under the finger, and slower for the swing back to front, which starts from a standstill (a quick
 // start there is the hardest kick the cloth gets).
 const TURN_FOLLOW = 24, TURN_RETURN = 12;
+const SWING = 0.15;
 const THICKNESS = 0.002, RIM_SEGMENTS = 6; // CLO "Thick" in code: 2 mm inner layer + a rounded rim (matches CLO's Resolution)
 
 // Draws the shirt in `canvas`, a viewport-sized layer behind the page's shirt box. `frame` is the element
@@ -63,11 +64,12 @@ export function createShirtView(canvas, frame) {
     return { ready: Promise.reject(e), setText() {}, turnBy() {}, faceFront() {} };
   }
   renderer.toneMapping = THREE.NeutralToneMapping; // pixelRatio stays 1; syncView() folds DPR into the buffer size
-  canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
-  canvas.addEventListener("webglcontextrestored", () => requestRender());
-
   const scene = new THREE.Scene();
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  // The room light is rendered once into GPU memory, which a lost context empties, so it's redone on restore.
+  const light = () => { scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; };
+  light();
+  canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
+  canvas.addEventListener("webglcontextrestored", () => { light(); requestRender(); });
   // Soft studio (chosen from rendered presets): a broad key from the upper front-left, a weak fill from
   // the right so that side doesn't fall to a flat black, and a dim room so a black tee stays black.
   scene.environmentIntensity = 0.65;
@@ -118,9 +120,11 @@ export function createShirtView(canvas, frame) {
   // the near-rigid chest go with them and the loose hem follows late. Reduced motion has no sway and no
   // swing: the shirt turns rigidly with the drag and snaps back.
   const snapTurn = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let yaw = 0, yawVel = 0, yawGoal = 0, turnRate = TURN_FOLLOW;
+  let yaw = 0, yawVel = 0, yawAcc = 0, yawGoal = 0, turnRate = TURN_FOLLOW;
   const stepTurn = (dt) => {
+    const was = yawVel;
     [yaw, yawVel] = snapTurn ? [yawGoal, 0] : springTo(yaw, yawVel, yawGoal, turnRate, dt);
+    yawAcc = (yawVel - was) / dt;
     if (Math.abs(yawGoal - yaw) < 1e-4 && Math.abs(yawVel) < 1e-3) { yaw = yawGoal; yawVel = 0; }
     if (snapTurn) turn.rotation.y = yaw;
     else { aim(); settle(); } // the cloth keeps moving after the turn stops, until it is at rest
@@ -142,7 +146,7 @@ export function createShirtView(canvas, frame) {
   let looping = false, settling = false, dirty = false, still = FOLLOW_STILL;
   const tick = (now) => {
     const dt = stepTime(now), moving = turning() || settling;
-    if (turning()) stepTurn(dt);
+    if (turning()) stepTurn(dt); else yawAcc = 0;
     if (settling) stepCloth(dt);
     still = syncView() ? 0 : still + 1;
     if (moving || dirty || still === 0) { dirty = false; renderer.render(scene, camera); }
@@ -228,7 +232,7 @@ export function createShirtView(canvas, frame) {
   // mesh (tick draws it). Settling ends once the shirt stops moving, so a shirt at rest costs nothing.
   const stepCloth = (dt) => {
     prevX.set(cloth.x);
-    cloth.step(dt, target, 0); // wind off
+    cloth.step(dt, target, -SWING * yawAcc);
     let maxd = 0;
     for (let i = 0; i < cloth.x.length; i++) { const d = Math.abs(cloth.x[i] - prevX[i]); if (d > maxd) maxd = d; }
     syncRender(cloth.x, sim.map, pos.array);

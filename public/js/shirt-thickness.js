@@ -53,5 +53,5 @@ export function thickenShirt(outer, { thickness = 0.002, segments = 6 } = {}) {
 
   const group = new THREE.Group();
   group.add(innerMesh, rimMesh);
-  return { group, update, rimMaterials: rimMats };
+  return { group, update };
 }

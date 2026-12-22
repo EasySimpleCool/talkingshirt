@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import confirmed from "../functions/order-confirmed.js";
+import confirmed, { config } from "../functions/order-confirmed.js";
 
 const stripe = vi.hoisted(() => ({ checkout: { sessions: { retrieve: vi.fn() } } }));
 vi.mock("stripe", () => ({ default: vi.fn(function () { return stripe; }) }));
@@ -33,6 +34,12 @@ describe("order-confirmed", () => {
     const html = await page("cs_test_1");
     expect(html).toContain("hand it over");
     expect(html).not.toContain("on the way");
+  });
+
+  it("serves checkout's success return, rate limited", () => {
+    const checkout = readFileSync("netlify/functions/create-checkout.js", "utf8");
+    expect(checkout).toContain(`success_url: \`\${origin}${config.path}?session_id=`);
+    expect(config.rateLimit.windowLimit).toBeGreaterThan(0);
   });
 
   it("falls back to the delivery message without a session", async () => {

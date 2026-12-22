@@ -59,7 +59,7 @@ Everything in the plan's "Done" list. The 2026-12-21 polish pass, in short:
 | `public/js/tshirt-look.js` | Tokens → colour and sheen; the tiled knit and `knitMips`. |
 | `public/js/cloth.js`, `clo-shirt.js` | The XPBD solver; seam joining and export checks. |
 | `public/css/landing.css` | All the page CSS: `.tshirt-frame` (zoom, rise), `.tshirt-canvas` (layer), chrome, drawers. |
-| `public/js/vendor/three/`, `three-min/` | Untouched three.js, and the minified copy the page loads (`npm run three:min`). |
+| `vendor/three/`, `public/js/vendor/three-min/` | Untouched three.js (not deployed), and the minified copy the page loads (`npm run three:min`). |
 | `public/assets/models/shirt.glb` | The shirt (the V7 export). |
 
 ## Run & verify

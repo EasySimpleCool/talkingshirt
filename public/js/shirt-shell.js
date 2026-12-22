@@ -13,11 +13,7 @@ import { joinSeams } from "./clo-shirt.js";
 // larger negative (μ) Laplacian pass so the mesh doesn't deflate the way plain Laplacian does. Welds first
 // so smoothing crosses the doubled seams (no cracks); the weld is by position, same as the rest of the pipeline.
 export function smoothShirt(position, index, { iterations = 5, lambda = 0.5, mu = -0.53 } = {}) {
-  const { map } = joinSeams(position, index);
-  let nW = 0;
-  for (let i = 0; i < map.length; i++) if (map[i] + 1 > nW) nW = map[i] + 1;
-  const w = new Float32Array(nW * 3);
-  for (let i = 0; i < map.length; i++) { const m = map[i] * 3; w[m] = position[i * 3]; w[m + 1] = position[i * 3 + 1]; w[m + 2] = position[i * 3 + 2]; }
+  const { map, rest: w } = joinSeams(position, index), nW = w.length / 3;
   const adj = Array.from({ length: nW }, () => new Set());
   for (let t = 0; t < index.length; t += 3) {
     const a = map[index[t]], b = map[index[t + 1]], c = map[index[t + 2]];
@@ -69,9 +65,7 @@ export function buildShell(position, index, groups, { thickness = 0.002, segment
 
   // Weld coincident vertices once (seams are doubled; the weld is topological, so it holds as the cloth
   // moves). It gives crack-free smooth normals and the real open-edge loops.
-  const { map } = joinSeams(position, index);
-  let nWeld = 0;
-  for (let i = 0; i < nRender; i++) if (map[i] + 1 > nWeld) nWeld = map[i] + 1;
+  const { map, rest } = joinSeams(position, index), nWeld = rest.length / 3;
   const weldIndex = Uint32Array.from(index, (v) => map[v]);
   const weldToRender = new Uint32Array(nWeld); // one render vertex per welded vertex, to read a position back
   for (let i = 0; i < nRender; i++) weldToRender[map[i]] = i;
@@ -200,7 +194,7 @@ export function buildShell(position, index, groups, { thickness = 0.002, segment
 
   update();
   return {
-    nRender, nWeld, boundaryCount: boundary.length, loopCount: loops.length, segments,
+    nRender, loopCount: loops.length,
     outerNormal, innerPosition, innerIndex, innerNormal, innerGroups,
     rimPosition, rimIndex, rimNormal, rimGroups, update,
   };

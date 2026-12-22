@@ -7,15 +7,7 @@
 [build.environment]
   NODE_VERSION = "24"
 
-# Bundle the confirmation template with the function that renders it.
+# Bundle the confirmation template with the function that renders it
+# (the function serves /success.html itself: see its config).
 [functions."order-confirmed"]
   included_files = ["public/success.html"]
-
-# Route the Stripe success return to the fulfillment-aware renderer.
-# create-checkout points success_url at /success.html?session_id=...
-# so we rewrite that (and the bare /success.html) to the function.
-[[redirects]]
-  from = "/success.html"
-  to = "/.netlify/functions/order-confirmed"
-  status = 200
-  force = true

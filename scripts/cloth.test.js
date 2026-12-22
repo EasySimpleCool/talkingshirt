@@ -36,10 +36,9 @@ describe("createCloth", () => {
     expect(worst).toBeLessThan(0.05);
   });
 
-  it("lags more when its options are loosened while it runs", () => {
+  it("lags more when it is attached more loosely", () => {
     const lagAfterTurn = (options) => {
-      const cloth = createCloth(rest, index, soft);
-      cloth.setOptions(options);
+      const cloth = createCloth(rest, index, soft, options);
       for (let f = 0; f < 30; f++) cloth.step(1 / 60, rest);
       const turned = turnY(rest, 0.3);
       for (let f = 0; f < 4; f++) cloth.step(1 / 60, turned);

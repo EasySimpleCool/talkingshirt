@@ -27,13 +27,7 @@ export function createCloth(rest, index, soft, opts = {}, x = Float32Array.from(
   const p = new Float32Array(n * 3);
   const v = new Float32Array(n * 3);
   const free = Float32Array.from(soft, (s) => (s > 0 ? 1 : 0));
-  const alpha = new Float32Array(n);
-  // Change any option while it runs (the feel presets on the page use this).
-  const setOptions = (next) => {
-    Object.assign(o, next);
-    for (let i = 0; i < n; i++) alpha[i] = o.attachStiff + (o.attachSoft - o.attachStiff) * soft[i] * soft[i];
-  };
-  setOptions({});
+  const alpha = Float32Array.from(soft, (s) => o.attachStiff + (o.attachSoft - o.attachStiff) * s * s);
 
   // Stretch along every edge; bend between the two vertices opposite a shared edge.
   const opposite = new Map();
@@ -69,10 +63,10 @@ export function createCloth(rest, index, soft, opts = {}, x = Float32Array.from(
   };
 
   // Advance by `dt` seconds. `target` holds where each particle is attached (same layout as `x`);
-  // `wind` is an extra +z acceleration, scaled by softness so only loose cloth catches it.
+  // `side` is an extra +x acceleration, scaled by softness so only loose cloth catches it.
   const last = new Float32Array(n * 3); // the targets as of the previous step
   let primed = false;
-  const step = (dt, target, wind = 0) => {
+  const step = (dt, target, side = 0) => {
     if (!primed) { last.set(target); primed = true; }
     const { substeps, gravity } = o, h = dt / substeps, ih2 = 1 / (h * h), damp = Math.max(0, 1 - o.damping * h);
     for (let s = 0; s < substeps; s++) {
@@ -87,7 +81,7 @@ export function createCloth(rest, index, soft, opts = {}, x = Float32Array.from(
           continue;
         }
         v[k + 1] -= gravity * h;
-        v[k + 2] += wind * soft[i] * h;
+        v[k] += side * soft[i] * h;
         x[k] += v[k] * h; x[k + 1] += v[k + 1] * h; x[k + 2] += v[k + 2] * h;
       }
       solve(stretch, stretchLen, 0);
@@ -114,5 +108,5 @@ export function createCloth(rest, index, soft, opts = {}, x = Float32Array.from(
     last.set(target);
   };
 
-  return { x, v, step, setOptions, options: o };
+  return { x, v, step };
 }

@@ -57,3 +57,11 @@ export default async (req) => {
     return htmlResponse(200, await renderMessage(DELIVERY_MESSAGE));
   }
 };
+
+// Serves the Stripe success return (create-checkout's success_url) in place of the static file: a
+// function with a path takes precedence over it. Rate limited because every visit is a Stripe call;
+// like create-checkout's, Netlify only reads literal values here.
+export const config = {
+  path: "/success.html",
+  rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ["ip", "domain"] },
+};

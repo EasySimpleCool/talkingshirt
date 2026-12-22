@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import checkout, { config } from "../functions/create-checkout.js";
+import { ALLOWED_TEXT, MAX_TEXT_LENGTH } from "../functions/_shared/constants.js";
 
 const stripe = vi.hoisted(() => ({
   checkout: { sessions: { create: vi.fn() } },
@@ -54,6 +55,14 @@ describe("create-checkout", () => {
     const page = readFileSync("public/index.html", "utf8");
     expect(page).toContain(`action="${config.path}"`);
     expect(config.rateLimit.windowLimit).toBeGreaterThan(0);
+  });
+
+  it("checks the same text rules as the page, so a buyer is never bounced for text the page allowed", () => {
+    const page = readFileSync("public/index.html", "utf8");
+    expect(page).toContain(`maxlength="${MAX_TEXT_LENGTH}"`);
+    // ALLOWED_TEXT is ^[class]+$; the page strips anything outside the same class.
+    const cls = ALLOWED_TEXT.source.match(/^\^\[(.+)\]\+\$$/)[1];
+    expect(page).toContain(`const DISALLOWED = /[^${cls}]/gu;`);
   });
 
   it("declares its path as a string literal, which is all Netlify reads from the config", () => {
