@@ -33,9 +33,9 @@ This is a **deliberate, documented exception — not a violation.** Do not refac
 | State | What it is |
 |---|---|
 | **Intro** | The typewriter, before the shirt can be used |
-| **Prompt** | Zoomed in, "Tap & type", keyboard closed |
-| **Ready** | Zoomed in, keyboard open, nothing typed |
-| **Edit** | Zoomed in, keyboard open, something typed |
+| **Prompt** | Zoomed in, "Tap" ("Click & type" on desktop), not focused |
+| **Ready** | Zoomed in and focused, nothing typed: only the caret and the count |
+| **Edit** | Zoomed in and focused, something typed |
 | **Preview** | Zoomed out, with the header, footer and pencil (`.is-zoomed-out`) |
 
 Moves: **Start** (Prompt → Ready), **Back** (Ready → Prompt), **Done** (Edit → Preview), **Change** (Preview → Edit). Typing or clearing switches Ready and Edit with no move. A word that is too short to order goes back to Prompt instead of Preview.

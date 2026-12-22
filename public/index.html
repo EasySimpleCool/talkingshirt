@@ -117,8 +117,7 @@
     <script type="module">
       // Intro typewriter: types "Talk some sh*rt" into the chest input,
       // deletes it, raises the shirt, sets the placeholder and focuses
-      // the input. On first real keystroke the placeholder is cleared to
-      // a space so delete-to-empty leaves just the native caret.
+      // the input on desktop.
       document.addEventListener("DOMContentLoaded", async () => {
         const input = document.querySelector(".chest-text");
         const stage = document.querySelector(".stage");
@@ -141,16 +140,14 @@
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         // Mouse/trackpad devices get a field that's already focused, so no need to ask for a click.
         const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
-        // Placeholder follows focus: unfocused invites a click or tap, and
-        // the desktop field (focused for you) says "Type" until the first
-        // keystroke. Touch hides it on focus in CSS, so its text never
-        // changes. A failed checkout's notice (data-notice, set by the home
-        // edge function) replaces all of it.
+        // Placeholder follows focus: unfocused invites a click or tap, focused
+        // is only the caret and the count. A failed checkout's notice
+        // (data-notice, set by the home edge function) replaces it, and stays on
+        // desktop while focused, as that field is focused for you.
         const notice = stage.dataset.notice;
-        const idle = desktop ? "Click & type" : "Tap & type";
-        let typed = false;
+        const idle = desktop ? "Click & type" : "Tap";
         const label = () =>
-          notice || (desktop && document.activeElement === input ? (typed ? " " : "Type") : idle);
+          document.activeElement === input && !(desktop && notice) ? " " : notice || idle;
 
         // Push the input's state onto the shirt: the word always, a blinking caret only while editing
         // (focused, intro over, not in preview). Before the intro hands over, the DOM input is still the
@@ -292,7 +289,6 @@
         });
         // The label's own click would refocus the field without preventScroll.
         box?.addEventListener("click", (e) => { if (e.target !== input) e.preventDefault(); });
-        input.addEventListener("input", () => { typed = true; sync(); }, { once: true });
         // Letters, numbers and spaces only: anything else is stripped as it's
         // typed or pasted, keeping the caret where it was. Same rule as
         // ALLOWED_TEXT in netlify/functions/_shared/constants.js.

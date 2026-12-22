@@ -1,5 +1,5 @@
 /* Landing-only intro. JS types "Talk some sh*rt" directly into the
-   chest input's value, deletes it, then sets the "Click and type"
+   chest input's value, deletes it, then sets the "Click & type" / "Tap"
    placeholder and focuses the input on desktop. There is no overlay —
    the input IS the typewriter at every phase. Stage classes
    (.intro-deleting, .intro-done) drive the colour flip, the shirt
@@ -270,8 +270,8 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   .chest-text:placeholder-shown {
     text-align: right;
   }
-  /* Once something has been typed the placeholder is a single space (see
-     the inline script). Emptied again, the field would be that space wide
+  /* While focused the placeholder is a single space (see the inline
+     script). Empty, the field would be that space wide
      with the caret at its right edge, off the centre. Pin it to the
      caret's width so the caret stays on the centre. */
   .chest-text[placeholder=" "]:placeholder-shown {
@@ -291,12 +291,10 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   caret-color: var(--output-color-bg);
 }
 
-/* "Click and type" placeholder — grey, same size/weight as typed text.
+/* "Click & type" / "Tap" placeholder — grey, same size/weight as typed text.
    Its strength is --placeholder-mix, a registered property transitioned
    on the input: Firefox doesn't run transitions on ::placeholder itself.
-   Dissolves in when the intro ends; on touch it also dissolves out on
-   focus, and the caret centres on the shirt instead of trailing the
-   (now invisible) prompt. */
+   Dissolves in when the intro ends. */
 @property --placeholder-mix {
   syntax: "<percentage>";
   inherits: true;
@@ -310,16 +308,6 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
 
 .stage.intro-done .chest-text {
   --placeholder-mix: 45%;
-}
-
-@media (hover: none), (pointer: coarse) {
-  .stage.intro-done .chest-text:focus {
-    --placeholder-mix: 0%;
-  }
-
-  .chest-text:focus:placeholder-shown {
-    text-align: center;
-  }
 }
 
 /* The drawn word on the shirt takes over at intro-done, so the real input's own text, caret, selection
@@ -457,10 +445,10 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   transition-delay: 0s;
 }
 
-/* Leaving edit for preview: snap the count + clear out at once, so they don't hang at the big-text spot
-   while the shirt zooms away beneath them. The pencil still fades in once the zoom lands (rule above). */
-.stage.is-zoomed-out .char-count,
-.stage.is-zoomed-out .clear-text {
+/* Leaving Edit for Preview: snap the count + clear out at once, before the keyboard closes and the shirt
+   zooms away beneath them. :valid is the word that can go to Preview; Back still fades. The pencil fades in
+   once the zoom lands (rule above). */
+.stage:is(.is-zoomed-out, :has(.chest-text:valid:not(:focus))) :is(.char-count, .clear-text) {
   opacity: 0;
   visibility: hidden;
   transition-duration: 0s;
