@@ -366,10 +366,10 @@
         // load on normal links; a slow one soft-holds here on the typed phrase instead of revealing an
         // empty canvas. No %-loader (docs/3d-shirt.md). WebGL failure falls through to the visible input.
         await shirtReady.catch(() => {});
-        // The whole shirt fades in small, so it reads as a tee (zoomed in, the sleeves and hem are off screen),
-        // and goes straight into the zoom. The phrase deletes over both, twice as fast as it typed.
+        // The shirt fades in as it zooms, from small, so it reads as a tee (zoomed in, the sleeves and hem are
+        // off screen). The phrase deletes over it, twice as fast as it typed.
         stage.classList.add("intro-reveal");
-        sleep(fadeMs).then(() => stage.classList.remove("is-zoomed-out"));
+        stage.classList.remove("is-zoomed-out");
         for (let i = phrase.length - 1; i >= 0; i--) { await sleep(charMs / 2); input.value = phrase.slice(0, i); }
         // Focus and set the final text during the zoom (once the phrase is gone), so intro-done only has
         // to dissolve it in. Touch stays unfocused: the keyboard can't open
