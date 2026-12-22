@@ -146,25 +146,24 @@
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         // Mouse/trackpad devices get a field that's already focused, so no need to ask for a click.
         const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
-        // Placeholder follows focus: unfocused invites a click or tap, focused
-        // is only the caret and the count. A failed checkout's notice
-        // (data-notice, set by the home edge function) replaces it, and stays on
-        // desktop while focused, as that field is focused for you.
+        // Placeholder: "Tap" on touch until the field is focused; desktop only ever
+        // shows the caret. A failed checkout's notice (data-notice, set by the home
+        // edge function) replaces it, and stays on desktop while focused, as that
+        // field is focused for you.
         const notice = stage.dataset.notice;
-        const idle = desktop ? "Click & type" : "Tap";
-        const label = () =>
-          document.activeElement === input && !(desktop && notice) ? " " : notice || idle;
+        const idle = notice || (desktop ? " " : "Tap");
+        const label = () => (!desktop && document.activeElement === input ? " " : idle);
 
-        // Push the input's state onto the shirt: the word always, a blinking caret only while editing
-        // (focused, intro over, not in preview). Before the intro hands over, the DOM input is still the
+        // Push the input's state onto the shirt: the word always, a blinking caret only while zoomed in
+        // and focused, or on desktop in Prompt too, where typing starts without a click (below). Before the intro hands over, the DOM input is still the
         // visible text and the shirt stays blank.
         const syncShirt = () => {
           if (!live) return;
-          const editing = document.activeElement === input
-            && stage.classList.contains("intro-done")
-            && !stage.classList.contains("is-zoomed-out");
+          const editing = stage.classList.contains("intro-done")
+            && !stage.classList.contains("is-zoomed-out")
+            && (document.activeElement === input || (desktop && !input.validity.valid));
           // Prompt on touch: "Tap" breathes to invite the tap.
-          const inviting = !desktop && !input.value && label() === idle;
+          const inviting = !desktop && !input.value && label() === "Tap";
           view?.setText(input.value, editing ? input.selectionStart : null, label(), inviting);
         };
         document.addEventListener("selectionchange", () => { if (document.activeElement === input) syncShirt(); });
@@ -200,7 +199,7 @@
         input.addEventListener("blur", syncShirt);
         // The states (named in .claude/CLAUDE.md): Prompt, Ready and Edit are
         // zoomed in; Preview (.is-zoomed-out) is zoomed out with the header and
-        // footer, once the field loses focus holding 3+ characters. Enter and the
+        // footer, once the field loses focus holding 2+ characters. Enter and the
         // mobile "Done" blur the field, so they land in Preview too.
         // Every move between them runs in the same order: the keyboard, the
         // shirt, then the controls. .is-moving hides the controls (header,
@@ -270,6 +269,12 @@
           return w.findIndex((_, k) => k === v.length || dx < (w[k] + w[k + 1]) / 2);
         };
         document.querySelector(".edit-toggle")?.addEventListener("click", () => edit());
+        // Desktop Prompt shows a caret, so typing has to work there: focus on the way down and the letter
+        // lands in the field. Only when nothing else has focus, and never for a shortcut.
+        if (desktop) document.addEventListener("keydown", (e) => {
+          if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || document.activeElement !== document.body) return;
+          if (live && !input.validity.valid) edit(input.selectionStart);
+        });
         // The clear button takes the tap without taking focus, so the keyboard stays up.
         const clear = document.querySelector(".clear-text");
         clear?.addEventListener("mousedown", (e) => e.preventDefault());
@@ -483,8 +488,8 @@
                 class="chest-text"
                 name="text"
                 maxlength="12"
-                pattern="\s*\S.+\S\s*"
-                title="At least 3 characters"
+                pattern="\s*\S.*\S\s*"
+                title="At least 2 characters"
                 enterkeyhint="done"
                 placeholder=" "
                 required

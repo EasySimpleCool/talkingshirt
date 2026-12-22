@@ -33,7 +33,7 @@ This is a **deliberate, documented exception — not a violation.** Do not refac
 | State | What it is |
 |---|---|
 | **Intro** | The typewriter, before the shirt can be used |
-| **Prompt** | Zoomed in, "Tap" ("Click & type" on desktop), not focused |
+| **Prompt** | Zoomed in, "Tap" (only the caret on desktop), not focused |
 | **Ready** | Zoomed in and focused, nothing typed: only the caret and the count |
 | **Edit** | Zoomed in and focused, something typed |
 | **Preview** | Zoomed out, with the header, footer and pencil (`.is-zoomed-out`) |

@@ -1,4 +1,4 @@
-export const MIN_TEXT_LENGTH = 3; // keep in sync with the pattern on .chest-text in index.html
+export const MIN_TEXT_LENGTH = 2; // keep in sync with the pattern on .chest-text in index.html
 export const MAX_TEXT_LENGTH = 12;
 // Letters, numbers and spaces only. Keep in sync with DISALLOWED in public/index.html.
 export const ALLOWED_TEXT = /^[\p{L}\p{Nd} ]+$/u;

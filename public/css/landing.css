@@ -1,5 +1,5 @@
 /* Landing-only intro. JS types "Talk some sh*rt" directly into the
-   chest input's value, deletes it, then sets the "Click & type" / "Tap"
+   chest input's value, deletes it, then sets the "Tap"
    placeholder and focuses the input on desktop. There is no overlay —
    the input IS the typewriter at every phase. Stage classes
    (.intro-deleting, .intro-done) drive the colour flip, the shirt
@@ -27,7 +27,7 @@ html {
 }
 
 /* Body reserves space for the fixed header and footer only in preview
-   (.is-zoomed-out: the field lost focus holding 3+ characters, see the
+   (.is-zoomed-out: the field lost focus holding 2+ characters, see the
    pattern on the input) — edit and the intro are chrome-free, which also
    hands the shirt the header's height back. padding transitions on the same drawer timing as
    the header/footer slides so the stage-resize and the slides stay in sync.
@@ -293,7 +293,7 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   caret-color: var(--output-color-bg);
 }
 
-/* "Click & type" / "Tap" placeholder — grey, same size/weight as typed text.
+/* "Tap" placeholder — grey, same size/weight as typed text.
    Its strength is --placeholder-mix, a registered property transitioned
    on the input: Firefox doesn't run transitions on ::placeholder itself.
    Dissolves in when the intro ends. */
@@ -481,7 +481,7 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
 }
 
 /* Footer parked below the viewport until preview (the field lost focus
-   holding 3+ characters). visibility keeps its controls out
+   holding 2+ characters). visibility keeps its controls out
    of the Tab order while parked; hiding waits for the fade. */
 .order-form .footer-slider {
   /* Pinned to the viewport bottom, mirroring the fixed header at the top: in the flex flow it rode up the
@@ -526,8 +526,9 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) .header--fixed {
   transition-delay: 0s;
 }
 
+/* :has(…) on the footer so this outranks the Preview rule above, which otherwise holds its opacity at 1. */
 .about-toggle:checked ~ .order-form .stage,
-.about-toggle:checked ~ .order-form .footer-slider {
+.about-toggle:checked ~ .order-form:has(.stage.is-zoomed-out) .footer-slider {
   transform: translateX(-100vw);
   opacity: 0;
   pointer-events: none;

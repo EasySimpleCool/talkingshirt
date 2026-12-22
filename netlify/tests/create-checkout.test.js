@@ -41,7 +41,7 @@ describe("create-checkout", () => {
 
   it("rejects bad input before spending a Stripe call", async () => {
     expect(errorOf(await checkout(post({ size: "Huge", text: "hello" })))).toBe("size");
-    expect(errorOf(await checkout(post({ size: "Large", text: "hi" })))).toBe("text");
+    expect(errorOf(await checkout(post({ size: "Large", text: "h" })))).toBe("text");
     expect(errorOf(await checkout(new Request("https://shop.test/api/create-checkout")))).toBe("method");
     expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
