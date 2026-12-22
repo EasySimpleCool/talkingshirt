@@ -41,7 +41,7 @@ const SETTLE_MAX_FRAMES = 300; // hard stop, so the loop always ends even if the
 const CURSOR_LIGHT = 0.6; // desktop: strength of a light that follows the cursor — soft/subtle, not a metallic hotspot (0 disables it)
 const CURSOR_STANDOFF = 1.0; // metres in front of the chest; further back = a gentler, broader highlight
 const INK_OPACITY = 0.94; // the print lets a little of the cloth through, like ink soaked into cotton
-const BREATH_MS = 3000; // one slow breath of the "Tap" prompt: full ink, down to BREATH_LOW of it, and back
+const BREATH_MS = 1000; // one breath of the "Tap" prompt: full ink, down to BREATH_LOW of it, and back
 const BREATH_LOW = 0.35;
 // The knit's relief under the ink, relative to the cloth's (0 = a smooth sticker). White ink shows relief
 // far less than the black cloth's sheen does, so it takes more than 1 to read at all.
