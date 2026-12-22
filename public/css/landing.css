@@ -2,7 +2,7 @@
    chest input's value, deletes it, then sets the "Tap"
    placeholder and focuses the input on desktop. There is no overlay —
    the input IS the typewriter at every phase. Stage classes
-   (.intro-deleting, .intro-done) drive the colour flip, the shirt
+   (.intro-reveal, .intro-done) drive the shirt
    rise, and the footer unlock so JS owns one source of truth for
    phase changes. */
 
@@ -127,7 +127,7 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
    The container's position is fixed throughout the intro so the chest
    input (nested inside it) stays visible from the first keystroke.
    Only the shirt (.tshirt-frame, .tshirt-canvas) fades + rises when JS
-   adds .intro-deleting at the start of the delete phase. Translated by --chest-top (not -50%) so
+   adds .intro-reveal once the phrase is deleted. Translated by --chest-top (not -50%) so
    the shirt's chest row sits on `top` whatever the width: on stage
    centre zoomed in, and zoomed out dropped above centre by the chest's
    height over the shirt's centre, which centres the square instead. The
@@ -179,7 +179,7 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   transition: transform var(--output-motion-duration-slow) var(--motion-ease-out);
 }
 
-.stage.intro-deleting .tshirt-frame,
+.stage.intro-reveal .tshirt-frame,
 .stage.intro-done .tshirt-frame {
   transform: translateY(0);
 }
@@ -200,7 +200,7 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   transition: opacity var(--output-motion-duration-fast) var(--output-motion-easing-linear);
 }
 
-.stage.intro-deleting .tshirt-canvas,
+.stage.intro-reveal .tshirt-canvas,
 .stage.intro-done .tshirt-canvas {
   opacity: 1;
 }
@@ -214,9 +214,8 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
 /* --------------------------- Chest input ---------------------------
    The input IS the shirt text — no overlay, no mirror. JS drives the
    typewriter by writing to .value. Starts fg (black) so "Talk some
-   sh*rt" is readable on the page bg; flips to bg (white) when
-   .intro-deleting is added so the deleting letters stay legible as
-   the shirt rises in behind them. */
+   sh*rt" is readable on the page bg; it is typed and deleted before
+   the shirt comes in, and the drawn word takes over at intro-done. */
 .chest-text-container {
   position: absolute;
   top: calc(var(--chest-top) * 100%);
@@ -279,12 +278,6 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   .chest-text[placeholder=" "]:placeholder-shown {
     width: 1px;
   }
-}
-
-.stage.intro-deleting .chest-text,
-.stage.intro-done .chest-text {
-  color: var(--output-color-bg);
-  -webkit-text-fill-color: var(--output-color-bg);
 }
 
 /* Caret dissolves in with the placeholder; focus can land earlier on desktop. */

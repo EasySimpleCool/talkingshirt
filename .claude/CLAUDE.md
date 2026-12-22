@@ -32,7 +32,7 @@ This is a **deliberate, documented exception — not a violation.** Do not refac
 
 | State | What it is |
 |---|---|
-| **Intro** | The typewriter, before the shirt can be used |
+| **Intro** | The typewriter, then the whole shirt slides up small and zooms in, before it can be used |
 | **Prompt** | Zoomed in, "Tap", not focused. Touch only: desktop keeps the field focused until there's a word to preview, so it starts in Ready |
 | **Ready** | Zoomed in and focused, nothing typed: only the caret and the count |
 | **Edit** | Zoomed in and focused, something typed |

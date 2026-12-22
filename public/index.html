@@ -122,8 +122,8 @@
     </script>
     <script type="module">
       // Intro typewriter: types "Talk some sh*rt" into the chest input,
-      // deletes it, raises the shirt, sets the placeholder and focuses
-      // the input on desktop.
+      // deletes it, slides the whole shirt up small, zooms in, sets the
+      // placeholder and focuses the input on desktop.
       document.addEventListener("DOMContentLoaded", async () => {
         const input = document.querySelector(".chest-text");
         const stage = document.querySelector(".stage");
@@ -346,7 +346,7 @@
         addEventListener("pageshow", () => { ordering = false; });
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
           await shirtReady.catch(() => {}); // same shirt-ready gate, then snap straight to the end state
-          stage.classList.add("intro-deleting", "intro-done");
+          stage.classList.add("intro-reveal", "intro-done");
           if (desktop) input.focus({ preventScroll: true });
           input.placeholder = label();
           live = true;
@@ -355,6 +355,8 @@
         }
         const phrase = "Talk some sh*rt";
         const charMs = 30;
+        const slowMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--output-motion-duration-slow"));
+        const TEE_HOLD_MS = 300; // how long the whole shirt stands still between sliding up and zooming in
         await sleep(100);
         for (let i = 1; i <= phrase.length; i++) { input.value = phrase.slice(0, i); await sleep(charMs); }
         await sleep(500);
@@ -362,14 +364,24 @@
         // load on normal links; a slow one soft-holds here on the typed phrase instead of revealing an
         // empty canvas. No %-loader (docs/3d-shirt.md). WebGL failure falls through to the visible input.
         await shirtReady.catch(() => {});
-        stage.classList.add("intro-deleting");
         for (let i = phrase.length - 1; i >= 0; i--) { input.value = phrase.slice(0, i); await sleep(charMs); }
-        // Focus and set the final text while still transparent, so
-        // intro-done only has to dissolve it in. Touch stays unfocused: the
-        // keyboard can't open without a tap anyway.
+        // Show the whole shirt first, at Preview's size, so it reads as a tee (zoomed in, the sleeves and hem
+        // are off screen), then zoom in as Change does. Only once the phrase is gone: the text scales with
+        // the shirt. .is-moving keeps Preview's header, footer and pencil out.
+        if (!stage.classList.contains("no-webgl")) {
+          stage.classList.add("is-zoomed-out", "is-moving");
+          for (const a of container.getAnimations()) a.finish(); // be small already, not shrinking into it
+          stage.classList.add("intro-reveal");
+          await sleep(slowMs + TEE_HOLD_MS);
+          stage.classList.remove("is-zoomed-out");
+        }
+        // Focus and set the final text during the zoom, so intro-done only has
+        // to dissolve it in. Touch stays unfocused: the keyboard can't open
+        // without a tap anyway.
         if (desktop) input.focus({ preventScroll: true });
         input.placeholder = label();
-        await sleep(500);
+        await Promise.allSettled(container.getAnimations().map((a) => a.finished));
+        stage.classList.remove("is-moving");
         stage.classList.add("intro-done");
         // Hand over to the shirt: the DOM text goes invisible (landing.css) and the word is drawn on the model.
         live = true;
