@@ -44,8 +44,8 @@ body {
   top: 0;
   left: 0;
   width: 100%;
-  /* --page-height: set by JS only in Firefox on iPhone, while the keyboard is up. */
-  height: var(--page-height, 100%);
+  /* --page-height: the height before the keyboard, set by JS while a field is focused. */
+  height: max(100%, var(--page-height, 0px));
   transform: translateY(var(--vv-top, 0px));
   padding-top: 0;
   padding-bottom: 0;
@@ -57,20 +57,10 @@ body {
     padding-bottom var(--output-motion-duration-base) var(--motion-ease-out);
 }
 
-/* Firefox on Android draws nothing under the keyboard (the page script adds .kb-shrinks), so there body
-   shrinks to the visible area as before and eases back, keeping the close animation where it can be seen.
-   --chest-y needs no change: the stage is the visible height, so it is still the middle. */
-.kb-shrinks body {
-  height: var(--vv-height, 100%);
-  transition:
-    padding-top var(--output-motion-duration-base) var(--motion-ease-out),
-    padding-bottom var(--output-motion-duration-base) var(--motion-ease-out),
-    height var(--output-motion-duration-base) var(--motion-ease-out);
-}
-
 body:has(.stage.is-zoomed-out) {
   padding-top: var(--comp-section-md-height);
   padding-bottom: var(--comp-section-md-height);
+  transition-delay: var(--zoom-wait, 0s);
 }
 
 :root {
@@ -467,17 +457,18 @@ body:has(.stage.is-zoomed-out) {
 }
 
 /* The fade-in waits for a running zoom to land (the inline script holds
-   .is-zooming for its duration). Typing, with no zoom, fades in at once, and
+   .is-zooming for its duration), and so do the header and footer drawers and
+   the space body reserves for them, so the wait is set on body. Typing, with no zoom, fades in at once, and
    fading out never waits. The count and clear check the mode class as well
    as focus because :focus matches before the focus handler runs, which would
    start their fade before .is-zooming is set. */
-.stage.is-zooming {
+body:has(.stage.is-zooming) {
   --zoom-wait: var(--output-motion-duration-slow);
 }
 
 /* A reduced-motion zoom is instant, so there is nothing to wait for. */
 @media (prefers-reduced-motion: reduce) {
-  .stage.is-zooming {
+  body:has(.stage.is-zooming) {
     --zoom-wait: 0s;
   }
 }
@@ -539,7 +530,7 @@ body:has(.stage.is-zoomed-out) {
   opacity: 1;
   translate: 0 0;
   visibility: visible;
-  transition-delay: 0s;
+  transition-delay: var(--zoom-wait, 0s);
   pointer-events: auto;
 }
 
@@ -561,7 +552,7 @@ body:has(.stage.is-zoomed-out) {
 body:has(.stage.is-zoomed-out) .header--fixed {
   transform: translateY(0);
   visibility: visible;
-  transition-delay: 0s;
+  transition-delay: var(--zoom-wait, 0s);
 }
 
 .about-toggle:checked ~ .order-form .stage,

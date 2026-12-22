@@ -9,7 +9,21 @@ Open animation problems, what's known about each, and the fixes considered. Read
 (`FxiOS` in the user agent). It runs on WebKit like Safari, not on Gecko, so Firefox for Android notes
 don't apply to it.
 
-### Update 2026-12-22: hold the page height (built, not yet tested on the phone)
+### Update 2026-12-22 (later): wait for the keyboard, in every browser (not yet tested on the phone)
+
+- The `FxiOS`-only hold (`754214f`) didn't fix it on the phone. Quincey asked for one approach with no Firefox
+  special case, so the sniffing and `.kb-shrinks` are gone.
+- **Order on leaving the field:** the keyboard closes, the shirt zooms out (600 ms), then the header, footer and
+  pencil enter together. With no keyboard up (desktop) the first step is skipped.
+- **The wait** is `keyboardGone` in `public/index.html`: back to the height from before the keyboard, or 120 ms
+  without a change, capped at 800 ms. The word holds still during it. Focusing again cancels it.
+- **The hold** (`--page-height`) now runs in every browser, from focus until `keyboardGone`.
+- **The entrance** is `--zoom-wait` on `body` (`public/css/landing.css`), shared by the drawers, the space body
+  reserves for them, and the pencil.
+- **Known limit:** if no resize ever arrives, the zoom starts at 800 ms on whatever height the page has.
+- **Still open:** whether Firefox shows the shirt under its keyboard. If not, compare a page that scrolls.
+
+### Update 2026-12-22: hold the page height (superseded above)
 
 - **New evidence.** On ozbargain.com.au in Firefox on the iPhone, the page shows through the keyboard and
   doesn't move when its search field gains or loses focus. Scrolled to the bottom of the page, it moves a bit.

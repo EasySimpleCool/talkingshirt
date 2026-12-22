@@ -33,7 +33,7 @@ This is a **deliberate, documented exception — not a violation.** Do not refac
 - Mode lives on `.stage`: `is-zoomed-out` means **preview** (a leftover name), and `.is-zooming` is held for the zoom's duration.
 - `.tshirt-container` is anchored on the chest row with a fixed transform; only `width` and `top` animate, so the word travels a straight line. A transform that changes with the width bends the path into an arc.
 - Size the preview shirt from viewport units, never from the live stage height (`cqh`): phones report the keyboard closing late, so the shirt shrinks far too small and then springs back.
-- Durations and easing come from the `--output-motion-*` tokens (fast 150ms, base 300ms, slow 600ms). Fades use fast and linear. Controls fade in after a running zoom lands (`--zoom-wait`).
+- Durations and easing come from the `--output-motion-*` tokens (fast 150ms, base 300ms, slow 600ms). Fades use fast and linear. Leaving edit runs in order in every browser: the keyboard closes (`keyboardGone`), the shirt zooms out, then the header, footer and pencil enter (`--zoom-wait`).
 - `:focus` matches before the focus handler runs, so rules that depend on the mode also test `:not(.is-zoomed-out)`.
 - A hit-area ring must sit behind its input (`z-index: -1`), or clicks never reach the input.
 
