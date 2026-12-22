@@ -155,13 +155,15 @@
         const label = () => (!desktop && document.activeElement === input ? " " : idle);
 
         // Push the input's state onto the shirt: the word always, a blinking caret only while zoomed in
-        // and focused, or on desktop in Prompt too, where typing starts without a click (below). Before the intro hands over, the DOM input is still the
-        // visible text and the shirt stays blank.
+        // and focused, from when the shirt has landed (with the count). Desktop shows it in Prompt too,
+        // where typing starts without a click (below). Before the intro hands over, the DOM input is still
+        // the visible text and the shirt stays blank.
         const syncShirt = () => {
           if (!live) return;
           const editing = stage.classList.contains("intro-done")
             && !stage.classList.contains("is-zoomed-out")
-            && (document.activeElement === input || (desktop && !input.validity.valid));
+            && ((document.activeElement === input && !stage.classList.contains("is-moving"))
+              || (desktop && !input.validity.valid));
           // Prompt on touch: "Tap" breathes to invite the tap.
           const inviting = !desktop && !input.value && label() === "Tap";
           view?.setText(input.value, editing ? input.selectionStart : null, label(), inviting);
@@ -195,8 +197,6 @@
         };
         input.addEventListener("focus", sync);
         input.addEventListener("blur", sync);
-        input.addEventListener("focus", syncShirt);
-        input.addEventListener("blur", syncShirt);
         // The states (named in .claude/CLAUDE.md): Prompt, Ready and Edit are
         // zoomed in; Preview (.is-zoomed-out) is zoomed out with the header and
         // footer, once the field loses focus holding 2+ characters. Enter and the
@@ -208,6 +208,7 @@
         const move = async (e) => {
           const run = keyboardSettled;
           stage.classList.add("is-moving");
+          syncShirt(); // after is-moving, so the caret waits for the shirt
           await run;
           if (run !== keyboardSettled) return; // a newer move took over
           const preview = e.type === "blur" && stage.classList.contains("intro-done") && input.validity.valid;
@@ -215,7 +216,9 @@
           if (!preview) endTurn(); // editing needs the word back under the input
           syncShirt();
           await Promise.allSettled(container.getAnimations().map((a) => a.finished));
-          if (run === keyboardSettled) stage.classList.remove("is-moving");
+          if (run !== keyboardSettled) return;
+          stage.classList.remove("is-moving");
+          syncShirt(); // the caret comes in with the count
         };
         // Preview only: drag sideways to turn the shirt, up to 45° either way so its back never shows
         // (order-text.js); it swings back to face front on release. A press on the word, the pencil or
