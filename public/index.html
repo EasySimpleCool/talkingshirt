@@ -55,11 +55,25 @@
         const root = document.documentElement;
         // shortcut: skipped while pinch-zoomed so the word doesn't chase the zoomed area; revisit if zoomed typing breaks.
         const zoomed = () => Math.abs(vv.scale - 1) > 0.01;
-        // Firefox (iPhone: FxiOS; Android) doesn't draw under the keyboard (its
-        // view shrinks above it), so the page there keeps shrinking body to the
-        // visible area instead, or the close animation plays where nothing is
-        // drawn yet. shortcut: sniffed, as there's no feature test for it.
-        if (/FxiOS|Android.*Firefox/.test(navigator.userAgent)) root.classList.add("kb-shrinks");
+        // Firefox on Android doesn't draw under the keyboard, so the page there
+        // keeps shrinking body to the visible area instead, or the close
+        // animation plays where nothing is drawn yet.
+        // shortcut: both Firefoxes are sniffed, as there's no feature test.
+        if (/Android.*Firefox/.test(navigator.userAgent)) root.classList.add("kb-shrinks");
+        // Firefox on iPhone does draw there, but viewport units shrink with the
+        // keyboard. Hold the page at its height from before the keyboard until
+        // it has gone (no event says when, so 1s after the blur).
+        if (/FxiOS/.test(navigator.userAgent)) {
+          let release;
+          document.addEventListener("focusin", () => {
+            clearTimeout(release);
+            if (!root.style.getPropertyValue("--page-height")) root.style.setProperty("--page-height", `${root.clientHeight}px`);
+          });
+          document.addEventListener("focusout", () => {
+            clearTimeout(release);
+            release = setTimeout(() => root.style.removeProperty("--page-height"), 1000);
+          });
+        }
         const pin = () => {
           if (zoomed()) return;
           root.style.setProperty("--vv-height", `${vv.height - (kb ? kb.boundingRect.height : 0)}px`);
