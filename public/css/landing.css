@@ -124,8 +124,8 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
 }
 
 /* ------------------------------ T-shirt ----------------------------
-   The container's position is fixed throughout the intro so the chest
-   input (nested inside it) stays visible from the first keystroke.
+   The intro starts zoomed out with the shirt hidden and its chest on the
+   centre, where the chest input (nested inside it) types the phrase.
    Only the shirt (.tshirt-canvas) fades in, when JS
    adds .intro-reveal as the phrase starts deleting. Translated by --chest-top (not -50%) so
    the shirt's chest row sits on `top` whatever the width: on stage
@@ -273,20 +273,30 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   }
 }
 
-/* Intro: the phrase deletes over the small shirt. It keeps the size and place it had zoomed in (the shirt's
-   own chest row sits above the centre when small). Inverted, then blended by difference, it is its own
-   colour on the page and light where the shirt is behind it. */
+/* Intro: the small shirt hangs lower than in Preview, its chest on the centre, so the zoom goes straight into
+   the chest. The hem is 0.645 of the square below the chest: where that would leave the screen (large
+   desktops) the shirt is a little smaller, 24px clear of the bottom. */
+.stage.is-zoomed-out:not(.intro-done) .tshirt-container {
+  top: var(--chest-y);
+  width: min(var(--zoom-out-size), (50svh - var(--output-number-static-24)) / 0.645);
+}
+
+/* The phrase sits on that chest at the size it would have zoomed in, and deletes as the
+   shirt appears. Inverted, then blended by difference, it is its own colour on the page and light where the
+   shirt is behind it. */
+.stage.is-zoomed-out:not(.intro-done) .chest-text-container {
+  width: calc(var(--tshirt-size) * 0.22);
+}
+
+.stage.is-zoomed-out:not(.intro-done) .chest-text {
+  font-size: calc(var(--tshirt-size) * 0.0275);
+}
+
 .stage.intro-reveal.is-zoomed-out:not(.intro-done) .tshirt-container {
   mix-blend-mode: difference;
 }
 
-.stage.intro-reveal.is-zoomed-out:not(.intro-done) .chest-text-container {
-  width: calc(var(--tshirt-size) * 0.22);
-  transform: translate(-50%, calc(-50% + (0.5 - var(--chest-top)) * var(--zoom-out-size)));
-}
-
 .stage.intro-reveal.is-zoomed-out:not(.intro-done) .chest-text {
-  font-size: calc(var(--tshirt-size) * 0.0275);
   filter: invert(1);
 }
 
