@@ -127,7 +127,7 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
    The container's position is fixed throughout the intro so the chest
    input (nested inside it) stays visible from the first keystroke.
    Only the shirt (.tshirt-canvas) fades in, when JS
-   adds .intro-reveal once the phrase is deleted. Translated by --chest-top (not -50%) so
+   adds .intro-reveal as the phrase starts deleting. Translated by --chest-top (not -50%) so
    the shirt's chest row sits on `top` whatever the width: on stage
    centre zoomed in, and zoomed out dropped above centre by the chest's
    height over the shirt's centre, which centres the square instead. The
@@ -207,8 +207,8 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
 /* --------------------------- Chest input ---------------------------
    The input IS the shirt text — no overlay, no mirror. JS drives the
    typewriter by writing to .value. Starts fg (black) so "Talk some
-   sh*rt" is readable on the page bg; it is typed and deleted before
-   the shirt comes in, and the drawn word takes over at intro-done. */
+   sh*rt" is readable on the page bg; the drawn word takes over at
+   intro-done. */
 .chest-text-container {
   position: absolute;
   top: calc(var(--chest-top) * 100%);
@@ -271,6 +271,23 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   .chest-text[placeholder=" "]:placeholder-shown {
     width: 1px;
   }
+}
+
+/* Intro: the phrase deletes over the small shirt. It keeps the size and place it had zoomed in (the shirt's
+   own chest row sits above the centre when small). Inverted, then blended by difference, it is its own
+   colour on the page and light where the shirt is behind it. */
+.stage.intro-reveal.is-zoomed-out:not(.intro-done) .tshirt-container {
+  mix-blend-mode: difference;
+}
+
+.stage.intro-reveal.is-zoomed-out:not(.intro-done) .chest-text-container {
+  width: calc(var(--tshirt-size) * 0.22);
+  transform: translate(-50%, calc(-50% + (0.5 - var(--chest-top)) * var(--zoom-out-size)));
+}
+
+.stage.intro-reveal.is-zoomed-out:not(.intro-done) .chest-text {
+  font-size: calc(var(--tshirt-size) * 0.0275);
+  filter: invert(1);
 }
 
 /* Caret dissolves in with the placeholder; focus can land earlier on desktop. */

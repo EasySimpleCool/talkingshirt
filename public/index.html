@@ -363,16 +363,20 @@
         // load on normal links; a slow one soft-holds here on the typed phrase instead of revealing an
         // empty canvas. No %-loader (docs/3d-shirt.md). WebGL failure falls through to the visible input.
         await shirtReady.catch(() => {});
-        // Twice as fast as it typed, and no wait after the last letter: the shirt comes in as it goes.
-        for (let i = phrase.length - 1; i >= 0; i--) { await sleep(charMs / 2); input.value = phrase.slice(0, i); }
+        // Twice as fast as it typed.
+        const erase = async () => {
+          for (let i = phrase.length - 1; i >= 0; i--) { await sleep(charMs / 2); input.value = phrase.slice(0, i); }
+        };
         // Show the whole shirt first, at Preview's size, so it reads as a tee (zoomed in, the sleeves and hem
-        // are off screen), then zoom in as Change does. Only once the phrase is gone: the text scales with
-        // the shirt. .is-moving keeps Preview's header, footer and pencil out.
-        if (!stage.classList.contains("no-webgl")) {
+        // are off screen), then zoom in as Change does. The phrase deletes over it, at its own size
+        // (landing.css), and has to be gone before the zoom. .is-moving keeps Preview's header, footer and
+        // pencil out.
+        if (stage.classList.contains("no-webgl")) await erase();
+        else {
           stage.classList.add("is-zoomed-out", "is-moving");
           for (const a of container.getAnimations()) a.finish(); // be small already, not shrinking into it
           stage.classList.add("intro-reveal");
-          await sleep(fadeMs + TEE_HOLD_MS);
+          await Promise.all([erase(), sleep(fadeMs + TEE_HOLD_MS)]);
           stage.classList.remove("is-zoomed-out");
         }
         // Focus and set the final text during the zoom, so intro-done only has
