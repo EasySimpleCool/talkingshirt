@@ -41,6 +41,8 @@ const SETTLE_MAX_FRAMES = 300; // hard stop, so the loop always ends even if the
 const CURSOR_LIGHT = 0.6; // desktop: strength of a light that follows the cursor — soft/subtle, not a metallic hotspot (0 disables it)
 const CURSOR_STANDOFF = 1.0; // metres in front of the chest; further back = a gentler, broader highlight
 const INK_OPACITY = 0.94; // the print lets a little of the cloth through, like ink soaked into cotton
+const BREATH_MS = 3000; // one slow breath of the "Tap" prompt: full ink, down to BREATH_LOW of it, and back
+const BREATH_LOW = 0.35;
 // The knit's relief under the ink, relative to the cloth's (0 = a smooth sticker). White ink shows relief
 // far less than the black cloth's sheen does, so it takes more than 1 to read at all.
 const INK_KNIT = 1.5;
@@ -141,7 +143,7 @@ export function createShirtView(canvas, frame) {
   };
 
   // One loop draws everything, and only runs while there is something to draw: the shirt turning, the
-  // cloth moving, its frame moving (follow), or a one-off change (requestRender: text, caret blink,
+  // cloth moving, its frame moving (follow), or a one-off change (requestRender: text, caret blink, breath,
   // cursor light). A still shirt costs nothing.
   let looping = false, settling = false, dirty = false, still = FOLLOW_STILL;
   const tick = (now) => {
@@ -176,7 +178,8 @@ export function createShirtView(canvas, frame) {
   const ink = token("--output-color-bg");
   const dim = token("--output-color-bg-alt");
 
-  let value = "", caretIndex = null, placeholder = "", caretOn = true, blink = 0;
+  let value = "", caretIndex = null, placeholder = "", caretOn = true, blink = 0, breath = 0;
+  let print = null; // the word's material, once the model has loaded
   const font = () => { g.font = `700 ${cv.width / 8}px Inter, sans-serif`; };
   const draw = () => {
     g.clearRect(0, 0, cv.width, cv.height);
@@ -198,12 +201,23 @@ export function createShirtView(canvas, frame) {
     requestRender();
   };
 
-  // caretIndex === null means no caret (preview, blurred); a number shows and blinks it.
-  const setText = (v, ci = null, ph = "") => {
+  // caretIndex === null means no caret (preview, blurred); a number shows and blinks it. `breathe` fades the
+  // word slowly in and out (not with reduced motion): only its ink's opacity, at 30fps to go easy on phones.
+  const setText = (v, ci = null, ph = "", breathe = false) => {
     value = v; caretIndex = ci; placeholder = ph;
     clearInterval(blink);
     caretOn = true;
     if (ci != null) blink = setInterval(() => { caretOn = !caretOn; draw(); }, 500);
+    clearInterval(breath);
+    if (print) print.opacity = INK_OPACITY;
+    if (breathe && print && !snapTurn) {
+      const start = performance.now();
+      breath = setInterval(() => {
+        const full = (1 + Math.cos((performance.now() - start) / BREATH_MS * 2 * Math.PI)) / 2; // 1 at the start
+        print.opacity = INK_OPACITY * (BREATH_LOW + (1 - BREATH_LOW) * full);
+        requestRender();
+      }, 1000 / 30);
+    }
     draw();
   };
 
@@ -331,6 +345,7 @@ export function createShirtView(canvas, frame) {
         polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false,
       }),
     );
+    print = decal.material;
     decal.frustumCulled = false;
     turn.add(decal);
 

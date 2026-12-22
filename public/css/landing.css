@@ -67,15 +67,17 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
      fills ~80% of the viewport. 80vw / 22% ≈ 364vw. */
   --tshirt-size: 364vw;
 
-  /* Zoomed out (preview), the whole 900×900 square fills the width less the
-     section gutters, kept clear of the pencil (24px icon + 24px inset, both
-     above and below since the square is centred). Sized from the viewport
-     (stage height with header and footer in), not the stage: the stage is
-     short while the keyboard is still closing and the footer is still
-     sliding in, and the shirt would chase it. svh ignores the keyboard. */
+  /* Zoomed out (preview), the shirt fills the width less the section
+     gutters, or the height left once it is clear of the pencil (24px gap +
+     24px icon + 24px inset, both above and below since it is centred). It
+     covers 72% × 83% of its square, so the square is sized up by that.
+     Sized from the viewport (stage height with header and footer in), not
+     the stage: the stage is short while the keyboard is still closing and
+     the footer is still sliding in, and the shirt would chase it. svh
+     ignores the keyboard. */
   --zoom-out-size: min(
-    100vw - 2 * var(--comp-section-md-h-pad),
-    max(100svh, var(--page-height, 0px)) - 2 * var(--comp-section-md-height) - 4 * var(--output-number-static-24)
+    (100vw - 2 * var(--comp-section-md-h-pad)) / 0.72,
+    (max(100svh, var(--page-height, 0px)) - 2 * var(--comp-section-md-height) - 6 * var(--output-number-static-24)) / 0.83
   );
 
   /* Chest coordinates inside the 900×900 shirt asset. --chest-top is a
@@ -348,11 +350,9 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
 }
 
 /* Desktop (mouse/trackpad, same test as the placeholder copy): the print
-   box is up to 800px wide, and zoomed out the whole square shrinks to
-   that same width. --chest-box is capped so the zoomed-out square still
-   clears the label on short or narrow windows. Sized from the viewport
-   (stage height with the footer in), not the stage, so the shirt doesn't
-   resize when the footer slides in. */
+   box is up to 800px wide, less on short or narrow windows. Sized from
+   the viewport (stage height with the footer in), not the stage, so the
+   shirt doesn't resize when the footer slides in. */
 @media (hover: hover) and (pointer: fine) {
   :root {
     --chest-box: min(
@@ -361,7 +361,6 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
       100vw - 4 * var(--output-number-static-24)
     );
     --tshirt-size: calc(var(--chest-box) / 0.22);
-    --zoom-out-size: var(--chest-box);
   }
 }
 

@@ -12,6 +12,8 @@ How icons are built, drawn and changed. The icon set is the Figma **Library** fi
 - **Drawing an icon:** `<svg class="icon-text__icon" aria-hidden="true"><use href="#icon-ball" /></svg>`.
   The id is `icon-` plus the file name. IconText sets the size (`--comp-nav-icon-size`) and the colour
   (`--icon-text-color`, default `--output-color-fg`).
+- **Favicon:** `public/favicon.svg` is the Library `shirt` icon, and `public/apple-touch-icon.png` is the same shirt on white
+  at 180×180 (iPhone home screen). They are separate from the sprite: change both by hand.
 - **Safety net:** the Netlify build runs `npm run icons -- --check` and fails if a sprite is out of date.
 
 ## Why an inline sprite

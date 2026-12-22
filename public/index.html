@@ -9,13 +9,19 @@
       content="telephone=no, email=no, address=no, date=no"
     />
     <title>TalkingSh*rt</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:title" content="TalkingSh*rt" />
-    <meta property="og:description" content="Custom tees." />
+    <meta property="og:description" content="Type a word. Get it on a shirt." />
     <meta property="og:url" content="https://talkingshirt.co/" />
     <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="https://talkingshirt.co/assets/images/link-preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A black t-shirt with TalkingSh*rt across the chest" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="TalkingSh*rt" />
-    <meta name="twitter:description" content="Custom tees." />
+    <meta name="twitter:description" content="Type a word. Get it on a shirt." />
     <!-- The landing page: the tee is a WebGL 3D shirt (order-shirt.js) with the typed word drawn on its
          chest. The chest <input> stays the keyboard/caret source of truth and goes invisible once the
          intro ends; on WebGL failure the input stays visible so the store still works (docs/3d-shirt.md). -->
@@ -157,7 +163,9 @@
           const editing = document.activeElement === input
             && stage.classList.contains("intro-done")
             && !stage.classList.contains("is-zoomed-out");
-          view?.setText(input.value, editing ? input.selectionStart : null, label());
+          // Prompt on touch: "Tap" breathes to invite the tap.
+          const inviting = !desktop && !input.value && label() === idle;
+          view?.setText(input.value, editing ? input.selectionStart : null, label(), inviting);
         };
         document.addEventListener("selectionchange", () => { if (document.activeElement === input) syncShirt(); });
         // The shirt shows one caret, never a selection. Collapse any range (double-click, Ctrl+A,
