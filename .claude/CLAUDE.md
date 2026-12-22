@@ -33,12 +33,12 @@ This is a **deliberate, documented exception — not a violation.** Do not refac
 | State | What it is |
 |---|---|
 | **Intro** | The typewriter, before the shirt can be used |
-| **Prompt** | Zoomed in, "Tap" (only the caret on desktop), not focused |
+| **Prompt** | Zoomed in, "Tap", not focused. Touch only: desktop keeps the field focused until there's a word to preview, so it starts in Ready |
 | **Ready** | Zoomed in and focused, nothing typed: only the caret and the count |
 | **Edit** | Zoomed in and focused, something typed |
 | **Preview** | Zoomed out, with the header, footer and pencil (`.is-zoomed-out`) |
 
-Moves: **Start** (Prompt → Ready), **Back** (Ready → Prompt), **Done** (Edit → Preview), **Change** (Preview → Edit). Typing or clearing switches Ready and Edit with no move. A word that is too short to order goes back to Prompt instead of Preview.
+Moves: **Start** (Prompt → Ready), **Back** (Ready → Prompt), **Done** (Edit → Preview), **Change** (Preview → Edit). Typing or clearing switches Ready and Edit with no move. A word that is too short to order goes back to Prompt instead of Preview (desktop stays in Edit). The caret and the count always show together.
 
 Every move runs in three beats, the same in every browser: **keyboard, shirt, controls** (`keyboardSettled`, then `move` in `public/index.html`). `.is-moving` is on until the shirt lands; the old controls leave as it starts, the new ones enter when it ends. iOS only opens the keyboard inside the tap, so nothing can run before it.
 
