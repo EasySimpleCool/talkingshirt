@@ -355,7 +355,6 @@
         }
         const phrase = "Talk some sh*rt";
         const charMs = 30;
-        const TEE_HOLD_MS = 300; // how long the whole shirt stands still between fading in and zooming in
         // The intro starts small with the shirt hidden and its chest on the centre, where the phrase is typed
         // (at its own, bigger size: landing.css). .is-moving keeps the header, footer and pencil out.
         stage.classList.add("is-zoomed-out", "is-moving");
@@ -367,15 +366,12 @@
         // load on normal links; a slow one soft-holds here on the typed phrase instead of revealing an
         // empty canvas. No %-loader (docs/3d-shirt.md). WebGL failure falls through to the visible input.
         await shirtReady.catch(() => {});
-        // Show the whole shirt first, so it reads as a tee (zoomed in, the sleeves and hem are off screen),
-        // then zoom straight into the chest. The phrase deletes over it, twice as fast as it typed, and has to be
-        // gone before the zoom.
+        // The whole shirt fades in small, so it reads as a tee (zoomed in, the sleeves and hem are off screen),
+        // and goes straight into the zoom. The phrase deletes over both, twice as fast as it typed.
         stage.classList.add("intro-reveal");
-        const held = sleep(fadeMs + TEE_HOLD_MS);
+        sleep(fadeMs).then(() => stage.classList.remove("is-zoomed-out"));
         for (let i = phrase.length - 1; i >= 0; i--) { await sleep(charMs / 2); input.value = phrase.slice(0, i); }
-        await held;
-        stage.classList.remove("is-zoomed-out");
-        // Focus and set the final text during the zoom, so intro-done only has
+        // Focus and set the final text during the zoom (once the phrase is gone), so intro-done only has
         // to dissolve it in. Touch stays unfocused: the keyboard can't open
         // without a tap anyway.
         if (desktop) input.focus({ preventScroll: true });
