@@ -122,7 +122,7 @@
     </script>
     <script type="module">
       // Intro typewriter: types "Talk some sh*rt" into the chest input,
-      // deletes it, slides the whole shirt up small, zooms in, sets the
+      // deletes it, fades the whole shirt in small, zooms in, sets the
       // placeholder and focuses the input on desktop.
       document.addEventListener("DOMContentLoaded", async () => {
         const input = document.querySelector(".chest-text");
@@ -355,7 +355,7 @@
         }
         const phrase = "Talk some sh*rt";
         const charMs = 30;
-        const slowMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--output-motion-duration-slow"));
+        const TEE_HOLD_MS = 300; // how long the whole shirt stands still between fading in and zooming in
         await sleep(100);
         for (let i = 1; i <= phrase.length; i++) { input.value = phrase.slice(0, i); await sleep(charMs); }
         await sleep(500);
@@ -372,7 +372,7 @@
           stage.classList.add("is-zoomed-out", "is-moving");
           for (const a of container.getAnimations()) a.finish(); // be small already, not shrinking into it
           stage.classList.add("intro-reveal");
-          await sleep(slowMs); // the slide eases out, so it already looks still for a moment before the zoom
+          await sleep(fadeMs + TEE_HOLD_MS);
           stage.classList.remove("is-zoomed-out");
         }
         // Focus and set the final text during the zoom, so intro-done only has
@@ -494,7 +494,7 @@
         <canvas class="tshirt-canvas" aria-hidden="true"></canvas>
         <div class="tshirt-container">
           <div class="tshirt-wrapper">
-            <!-- Where the whole shirt sits: an empty square that CSS zooms and raises (landing.css).
+            <!-- Where the whole shirt sits: an empty square that CSS zooms (landing.css).
                  The canvas follows it, so the chest print lands at the --chest-* coords. -->
             <div class="tshirt-frame"></div>
             <label class="chest-text-container">

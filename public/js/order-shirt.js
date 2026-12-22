@@ -54,7 +54,7 @@ const SWING = 0.15;
 const THICKNESS = 0.002, RIM_SEGMENTS = 6; // CLO "Thick" in code: 2 mm inner layer + a rounded rim (matches CLO's Resolution)
 
 // Draws the shirt in `canvas`, a viewport-sized layer behind the page's shirt box. `frame` is the element
-// whose square box says where the whole shirt sits (CSS moves and scales it: the zoom, the intro rise);
+// whose square box says where the whole shirt sits (CSS moves and scales it: the zoom);
 // the canvas draws just its own window of that square at the screen's resolution, and redraws every frame
 // the square moves. Returns { ready, setText, turnBy, faceFront }. `ready` rejects if WebGL isn't
 // available or the model fails, so the page can fall back to the plain input.
@@ -164,7 +164,7 @@ export function createShirtView(canvas, frame) {
   };
   const faceFront = () => { yawGoal = 0; turnRate = TURN_RETURN; wake(); };
   const requestRender = () => { dirty = true; wake(); };
-  // Keep redrawing while the frame moves (a CSS zoom, the intro rise, the keyboard), then stop.
+  // Keep redrawing while the frame moves (a CSS zoom, the keyboard), then stop.
   const follow = () => { still = 0; wake(); };
   // A size change is known after layout, in the same frame it paints: draw now so the shirt never lags it.
   const resized = () => { if (syncView()) renderer.render(scene, camera); follow(); };
@@ -350,7 +350,7 @@ export function createShirtView(canvas, frame) {
     turn.add(decal);
 
     setupCamera();
-    // Follow the shirt's frame wherever CSS takes it. Transitions cover the zoom, the intro rise and the
+    // Follow the shirt's frame wherever CSS takes it. Transitions cover the zoom, the intro's fade and the
     // header/footer drawers; the observer covers a jump with no transition (reduced motion, a resize).
     for (const type of ["transitionrun", "transitionstart"]) document.addEventListener(type, follow);
     for (const target of [window, visualViewport]) for (const type of ["resize", "scroll"]) target?.addEventListener(type, follow);

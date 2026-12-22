@@ -2,8 +2,8 @@
    chest input's value, deletes it, then sets the "Tap"
    placeholder and focuses the input on desktop. There is no overlay —
    the input IS the typewriter at every phase. Stage classes
-   (.intro-reveal, .intro-done) drive the shirt
-   rise, and the footer unlock so JS owns one source of truth for
+   (.intro-reveal, .intro-done) drive the shirt's
+   fade-in and the footer unlock so JS owns one source of truth for
    phase changes. */
 
 html,
@@ -123,10 +123,10 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   --chest-y: calc(var(--vv-height, 100%) / 2);
 }
 
-/* --------------------------- T-shirt rise --------------------------
+/* ------------------------------ T-shirt ----------------------------
    The container's position is fixed throughout the intro so the chest
    input (nested inside it) stays visible from the first keystroke.
-   Only the shirt (.tshirt-frame, .tshirt-canvas) fades + rises when JS
+   Only the shirt (.tshirt-canvas) fades in, when JS
    adds .intro-reveal once the phrase is deleted. Translated by --chest-top (not -50%) so
    the shirt's chest row sits on `top` whatever the width: on stage
    centre zoomed in, and zoomed out dropped above centre by the chest's
@@ -169,19 +169,12 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   height: 100%;
 }
 
-/* The shirt's square: an empty box that says where the whole shirt sits. It rides the container's zoom
-   and rises on the intro, as the flat PNG used to; the canvas below follows it (order-shirt.js). */
+/* The shirt's square: an empty box that says where the whole shirt sits. It rides the container's
+   zoom; the canvas below follows it (order-shirt.js). */
 .tshirt-frame {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  transform: translateY(10%);
-  transition: transform var(--output-motion-duration-slow) var(--motion-ease-out);
-}
-
-.stage.intro-reveal .tshirt-frame,
-.stage.intro-done .tshirt-frame {
-  transform: translateY(0);
 }
 
 /* The WebGL shirt: a layer the size of the screen that draws only the part of the shirt it covers, so the
@@ -361,7 +354,6 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
    the stage to .intro-done immediately. */
 @media (prefers-reduced-motion: reduce) {
   .tshirt-canvas,
-  .tshirt-frame,
   .chest-text,
   .tshirt-container {
     transition: none;
