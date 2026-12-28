@@ -6,14 +6,19 @@ import {
   SHIPPING_AMOUNT_CENTS,
   UNIT_AMOUNT_CENTS,
 } from "./_shared/constants.js";
+import { countCheckouts, orderStatus } from "./_shared/orders.js";
 import { sanitiseCustomText } from "./_shared/sanitise.js";
 
 const OPEN_SESSION_MINUTES = 31;
 
-function redirect(location) {
+// Remembers the buyer's open checkout so a retry can release it first (below).
+const SESSION_COOKIE = "ts_checkout";
+const SESSION_COOKIE_RE = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=(cs_\\w+)`);
+
+function redirect(location, headers = {}) {
   return new Response(null, {
     status: 303,
-    headers: { location, "cache-control": "no-store" },
+    headers: { location, "cache-control": "no-store", ...headers },
   });
 }
 
@@ -67,14 +72,37 @@ export default async (req) => {
     return errorRedirect(origin, "text");
   }
 
+  const status = await orderStatus();
+  if (status.closed) {
+    return errorRedirect(origin, status.closed);
+  }
+
   const secretKey = Netlify.env.get("STRIPE_SECRET_KEY");
   if (!secretKey) {
     return errorRedirect(origin, "server");
   }
   const stripe = new Stripe(secretKey);
 
+  if (status.remaining !== null) {
+    // Release this buyer's earlier unpaid checkout first: it would count as a
+    // held shirt against their own retry. A paid or expired one just errors.
+    const previous = req.headers.get("cookie")?.match(SESSION_COOKIE_RE)?.[1];
+    if (previous) await stripe.checkout.sessions.expire(previous).catch(() => {});
+
+    // Unpaid checkouts still open hold the last few shirts too. Fails open like
+    // the count itself.
+    // shortcut: two buyers in the same instant can both get the last shirt, add a lock if one over matters.
+    try {
+      if ((await countCheckouts({ status: "open" })) >= status.remaining) {
+        return errorRedirect(origin, "held");
+      }
+    } catch (err) {
+      console.error("Open checkout count failed; orders stay open:", err);
+    }
+  }
+
   const text = textResult.text;
-  const metadata = { size, custom_text: text };
+  const metadata = { Text: text, Size: size };
 
   try {
     const session = await stripe.checkout.sessions.create({
@@ -121,7 +149,9 @@ export default async (req) => {
       cancel_url: `${origin}/`,
     });
 
-    return redirect(session.url);
+    return redirect(session.url, {
+      "set-cookie": `${SESSION_COOKIE}=${session.id}; Path=${config.path}; Max-Age=${OPEN_SESSION_MINUTES * 60}; HttpOnly; SameSite=Lax${origin.startsWith("https:") ? "; Secure" : ""}`,
+    });
   } catch (err) {
     console.error("Stripe session create failed:", err);
     return errorRedirect(origin, "stripe");

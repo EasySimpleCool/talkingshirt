@@ -13,6 +13,8 @@ Open http://127.0.0.1:8888/ (port increments if 8888 is busy).
 - `/` — landing page (typewriter intro, checkout)
 - `/success.html` — order confirmation
 
+To see the weekly limit without real orders, add pretend ones to the address: `/?paid=7&limit=10` (3 left), `/?paid=10&limit=10` (sold out), `/?paused=1`. It only works on this dev server, and Order itself does nothing there.
+
 Tests: `npm test`. The Netlify build runs `npm run build:site`, which only checks the icon sprite is up to date.
 
 The component gallery (Storybook), the Figma design audit and Code Connect are parked for now: see [`docs/future-enhancements.md`](docs/future-enhancements.md).
@@ -27,7 +29,7 @@ public/
   assets/images/         # SVG, PNG (icon SVGs are built into the pages: npm run icons)
 scripts/                 # Dev server; icon sprite builder (docs/icons.md)
 netlify/functions/       # Stripe checkout, confirmation-page render
-netlify/edge-functions/  # Home page: injects the order button's price and a failed checkout's notice into index.html
+netlify/edge-functions/  # Home page: injects the order button's price, how many shirts are left and the closed or failed-checkout notice into index.html
 netlify/tests/           # Tests for the two above. Netlify bundles every file in those folders, so no tests there (a test in edge-functions fails the deploy)
 docs/                    # Internal docs and dev-only assets (not deployed)
 ```
@@ -49,7 +51,10 @@ B=https://cdn.jsdelivr.net/gh/EasySimpleCool/talkingshirt-tokens@$SHA/dist
 
 Copy `.env.example` to `.env` for local Netlify functions:
 
-- `STRIPE_SECRET_KEY` — checkout session creation
-- `ORDER_TIMEZONE` — optional, default `Australia/Melbourne`: the time zone of the date on the confirmation page. An invalid name falls back to the default and logs an error.
+- `STRIPE_SECRET_KEY` — checkout session creation, and counting this week's paid orders
+- `STRIPE_ORDERS_KEY` — `/vinyl-sheet` only, in `.env` on your computer and never in Netlify: a live key limited to PaymentIntents: Write, for marking orders made, fulfilled or skipped
+- `MAX_ORDERS_PER_WEEK` — optional: how many shirts can be sold from Monday 00:00. Unset means no limit; `0` means sold out. Paid orders are counted from Stripe (a refunded one still counts), and if Stripe can't be reached orders stay open.
+- `ORDERS_DISABLED` — optional: `true` pauses all orders
+- `ORDER_TIMEZONE` — optional, default `Australia/Melbourne`: the time zone of the date on the confirmation page and of the weekly limit's Monday. An invalid name falls back to the default and logs an error.
 
-Set the same variables in the Netlify dashboard for production.
+Set the same variables in the Netlify dashboard for production, available to both Functions and Edge Functions. A changed value only applies after a new deploy (Deploys → Trigger deploy).
