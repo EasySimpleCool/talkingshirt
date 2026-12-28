@@ -17,6 +17,23 @@ const MIME = {
   ".ico": "image/x-icon",
 };
 
+// Pretend orders, to see the weekly limit without Stripe: /?paid=7&limit=10, or
+// /?paused=1. Runs the real home edge function against made-up paid checkouts.
+async function withPretendOrders(url, body) {
+  const params = url.searchParams;
+  const env = {
+    ORDERS_DISABLED: params.has("paused") ? "true" : "",
+    MAX_ORDERS_PER_WEEK: params.get("limit") ?? "10",
+  };
+  globalThis.Netlify = { env: { get: (name) => env[name] } };
+  const data = Array(Number(params.get("paid"))).fill({ metadata: { Text: "pretend" } });
+  globalThis.fetch = async () => Response.json({ data, has_more: false });
+  // A new copy each time, or its one-minute cache would keep the last answer.
+  const { default: home } = await import(`../netlify/edge-functions/home.js?${Date.now()}`);
+  const page = new Response(body, { headers: { "content-type": "text/html" } });
+  return (await home(new Request(url), { next: async () => page })).text();
+}
+
 function handler(port) {
   return async (req, res) => {
     try {
@@ -30,7 +47,10 @@ function handler(port) {
         return;
       }
 
-      const body = await readFile(filePath);
+      let body = await readFile(filePath);
+      if (url.pathname === "/" && (url.searchParams.has("paid") || url.searchParams.has("paused"))) {
+        body = await withPretendOrders(url, body);
+      }
       const type = MIME[extname(filePath)] ?? "application/octet-stream";
       res.writeHead(200, { "Content-Type": type }).end(body);
     } catch (err) {
