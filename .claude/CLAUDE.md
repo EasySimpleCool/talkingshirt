@@ -20,6 +20,7 @@ A strict three-tier chain: **Input → Modify → Output**. Every token flows th
 `section`, `container`, `box`, and `stack` are **layout primitives** governing arrangement only.
 
 - Content components (e.g. `IconText`) **compose** these primitives but carry meaning — they never reimplement layout.
+- **Sections own the spacing.** Never add padding, margin or an offset on a page or content class to fix spacing. If the primitives can't produce the layout, stop and ask before writing an override.
 - Within the components group, layout primitives live in a dedicated **layout subgroup**, separate from content components.
 
 ## Exception: Custom Canvas Interaction
@@ -55,7 +56,8 @@ Every move runs in three beats, the same in every browser: **keyboard, shirt, co
 
 - **Tokens** load from `public/css/tokens.css`, a pinned copy of `talkingshirt-tokens` (the commit is on its first line), before `main.css`. Never edit that file or the tokens repo by hand; flag a token problem instead. To move to a new commit: README, Tokens.
 - **Icons** are `public/assets/images/*.svg`, exported from the Figma Library "↳ Icon" page, and `npm run icons` builds them into an inline sprite (`docs/icons.md`). Never take an icon from a mock's instance: the mock's pencil carried a 50% opacity the library icon doesn't have.
-- **Ordering:** the form in `public/index.html` posts to `/api/create-checkout` (a rate-limited Netlify function). The Stripe webhook appends each paid order to a GitHub-hosted log. Environment variables are listed in the README.
+- **Ordering:** the form in `public/index.html` posts to `/api/create-checkout` (a rate-limited Netlify function). The weekly limit and pause switch are in `netlify/functions/_shared/orders.js`, counted from Stripe; preview them with `/?paid=7&limit=10` on `npm run dev`. Stripe is the only record of paid orders: the shirt text and size ride on each payment's metadata (there is no webhook or orders log; the `/vinyl-sheet` skill turns paid orders into a Figma cut sheet). Environment variables are listed in the README.
+- **Diagram/motion visuals** live on the Figma "Motion choreography" page (file `Bt6SsalunRxMWEEfY1ptlg`). Reuse the `Block` component + `Diagram` variable modes (Yellow=Header, Blue=Main, Green=Footer, Red=Viewport) + `output/text/*` styles — don't hand-draw rectangles or hardcode fills. The "Diagram language — foundations" frame is the living reference; the mobile-keyboard solution is in `docs/mobile-keyboard-bugs.md`.
 - **Parked:** Storybook, the Figma design audit and Code Connect are out of the repo (branch `parked/design-tooling`, `docs/future-enhancements.md`). Don't maintain or extend them unless asked.
 
 ## Testing

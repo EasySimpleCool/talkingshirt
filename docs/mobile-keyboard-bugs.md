@@ -2,6 +2,39 @@
 
 Found while testing the zoom work on phones. Written before the keyboard pinning in `public/index.html` (`--vv-height` / `--vv-top`), and the Zoom button it mentions is gone; re-test each row on a phone before trusting this table.
 
+## Shipped solution (now live)
+
+The proposed fix below shipped — the page is pinned to the visual viewport, so the keyboard
+covers it the same way in every browser and the content follows the visible area instead of being
+scrolled away. Visualised on the Figma "Motion choreography" page ("Viewport · mobile keyboard" panel).
+
+- **One keyboard model.** `interactive-widget=resizes-visual` in the viewport meta (`public/index.html`):
+  Chrome and Firefox cover the page with the keyboard like Safari, instead of each shrinking it its own way.
+- **Body pinned to the visible area.** A small script (`public/index.html`) reads `visualViewport.height` /
+  `offsetTop` (minus `navigator.virtualKeyboard.boundingRect.height` where available) on the visual
+  viewport's `resize` + `scroll` events and writes `--vv-height` / `--vv-top`. `body` is one
+  `position: fixed` block with `height: var(--vv-height)` and `transform: translateY(var(--vv-top))`
+  (`public/css/landing.css`). That transform also makes `body` the containing block for the fixed header,
+  footer and About panel. Replaces `body { min-height: 100vh }` and the body padding.
+- **Chrome/Edge.** `navigator.virtualKeyboard.overlaysContent = true` + a `geometrychange` listener: the
+  keyboard overlays without moving the page and reports its height as it slides, so the CSS height
+  transition runs alongside it instead of after a scroll jump.
+- **Safari close-snap.** Safari reports the close only once the keyboard has gone, so a `focusout` handler
+  grows `--vv-height` back to full immediately. Height only — `--vv-top` keeps tracking the browser, so a
+  still-shifted view doesn't throw the header off screen.
+- **Eased height, instant top.** `body` transitions `height` (`--output-motion-duration-base`, 300 ms,
+  ease-out) so open and close both ease; the **transform is deliberately not transitioned** — following the
+  browser's instant shift late is what made the header jump. `overscroll-behavior: none` + `overflow: hidden`
+  on `html`/`body` kill rubber-banding and pull-to-refresh.
+- **Pinning pauses while pinch-zoomed** (`zoomed()` guard) so `body` doesn't shrink to the zoomed area.
+
+**Rule that stays:** the shirt is sized from viewport units, never the live stage height — desktop
+`--chest-box` from `100vh`, mobile `--zoom-out-size` from `100svh`. `svh` ignores the keyboard, so the shirt
+doesn't chase it or the still-sliding footer. (Sizing from `cqh` makes it shrink mid-close then spring back.)
+
+The problem notes and per-browser symptoms below are kept for history; re-test on a real phone before
+trusting any row.
+
 ## Bugs
 
 | Browser | What happens when the chest input is focused |
