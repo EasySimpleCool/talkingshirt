@@ -1,4 +1,4 @@
-/* Landing-only intro. JS types "Talk yo sh*rt" directly into the
+/* Landing-only intro. JS types "Talk some sh*rt" directly into the
    chest input's value, deletes it, then sets the "Tap"
    placeholder and focuses the input on desktop. There is no overlay —
    the input IS the typewriter at every phase. Stage classes
@@ -206,7 +206,7 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
 
 /* --------------------------- Chest input ---------------------------
    The input IS the shirt text — no overlay, no mirror. JS drives the
-   typewriter by writing to .value. Starts fg (black) so "Talk yo
+   typewriter by writing to .value. Starts fg (black) so "Talk some
    sh*rt" is readable on the page bg; the drawn word takes over at
    intro-done. */
 .chest-text-container {

@@ -131,7 +131,7 @@
       }
     </script>
     <script type="module">
-      // Intro typewriter: types "Talk yo sh*rt" into the chest input,
+      // Intro typewriter: types "Talk some sh*rt" into the chest input,
       // deletes it, fades the whole shirt in small, zooms in, sets the
       // placeholder and focuses the input on desktop.
       document.addEventListener("DOMContentLoaded", async () => {
@@ -169,8 +169,7 @@
         // just like typed ones (counted too), until the user types. They are only drawn: the input stays
         // empty, so a hint can't be ordered. With reduced motion the first one just sits there. On touch
         // they wait for the tap and for the shirt to land (move, below); until then "Tap" shows.
-        const phrase = "Talk yo sh*rt"; // the intro types it too
-        const HINTS = [phrase, "Him", "Happy", "Knows judo well", "F*CK I.C.E"];
+        const HINTS = ["Talk yo sh*rt", "Job your love", "Chickens", "Knows judo well", "F*CK I.C.E"];
         let hint = "", hintRun = 0;
         const showHints = async () => {
           const run = ++hintRun; // a newer call (any typing) ends this one
@@ -403,6 +402,7 @@
           showHints();
           return;
         }
+        const phrase = "Talk some sh*rt";
         const charMs = 30;
         // The intro starts small with the shirt hidden and its chest on the centre, where the phrase is typed
         // (at its own, bigger size: landing.css). .is-moving keeps the header, footer and pencil out.
