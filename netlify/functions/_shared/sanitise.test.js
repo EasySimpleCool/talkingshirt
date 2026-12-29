@@ -20,11 +20,16 @@ describe("sanitiseCustomText", () => {
   });
 
   it("allows everyday punctuation and makes apostrophes curly", () => {
-    for (const ok of ["you ok?", "no.", "no, you", "hi!!", "mum & dad", "x-y-z", "?!", "sh*t happens", "*sigh*", "!@#$%^&*()", "#1 (100%)", "$5 @ 3^2", "1+1=3", "+=-_`~"]) {
+    for (const ok of ["you ok?", "no.", "no, you", "hi!!", "mum & dad", "x-y-z", "?!", "sh*t happens", "*sigh*", "!@#$%^&*()", "#1 (100%)", "$5 @ 3^2", "1+1=3", "+=-_`~", ":) <3", "24/7", ':;"/\\|<>[]{}']) {
       expect(sanitiseCustomText(ok)).toEqual({ ok: true, text: ok });
     }
     expect(sanitiseCustomText("don't")).toEqual({ ok: true, text: "don’t" });
     expect(sanitiseCustomText("don’t")).toEqual({ ok: true, text: "don’t" });
+  });
+
+  it("takes the curly quotes phones type", () => {
+    expect(sanitiseCustomText("“hi”")).toEqual({ ok: true, text: '"hi"' });
+    expect(sanitiseCustomText("‘cause")).toEqual({ ok: true, text: "’cause" });
   });
 
   it("joins an accent typed as a separate mark", () => {
@@ -38,7 +43,7 @@ describe("sanitiseCustomText", () => {
   });
 
   it("rejects emoji and every other symbol", () => {
-    for (const bad of ["hi 😀", "👍🏽 ok", "🇦🇺 aus", "I ❤️ it", "1️⃣ one", "© me", "a/b", "a×b", "a÷b", "<b>", 'say "hi"', "a\\b", "hi\u200b", "a\nb"]) {
+    for (const bad of ["hi 😀", "👍🏽 ok", "🇦🇺 aus", "I ❤️ it", "1️⃣ one", "© me", "a×b", "a÷b", "hi\u200b", "a\nb"]) {
       expect(sanitiseCustomText(bad).ok).toBe(false);
     }
   });

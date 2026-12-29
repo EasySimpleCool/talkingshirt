@@ -14,7 +14,7 @@ if (!svg) throw new Error("None of these is the Cut frame");
 
 // Anything but a letter outline (a background, the mat's edge) would be cut too.
 const extra = [...svg.matchAll(/<([a-zA-Z]+)/g)].map((m) => m[1]).filter((tag) => !["svg", "g", "path"].includes(tag));
-if (extra.length || /\b(transform|stroke)=/.test(svg)) throw new Error(`Not only letter outlines: ${extra}`);
+if (extra.length || /\s(transform|stroke)="/.test(svg)) throw new Error(`Not only letter outlines: ${extra}`);
 const words = new Set([...svg.matchAll(/ id="[^"]* (pi_\w+)"/g)].map((m) => m[1]));
 if (words.size !== Number(count)) throw new Error(`Expected ${count} words, found ${words.size}`);
 

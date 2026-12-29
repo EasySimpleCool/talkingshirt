@@ -15,7 +15,7 @@ Run from the repo root:
 node --env-file=.env .claude/skills/vinyl-sheet/orders.mjs
 ```
 
-It prints one line per open order: paid since the shop opened on 1 December 2026, not fully refunded, and not labelled `Fulfilled` or `Skip`. Use this, not the Stripe connector, which returns buyers' addresses and card details. `shipping` is in cents: 0 is click and collect, anything else is delivery. If it is missing, stop and say so: do not guess. Copy the text exactly, typos and capitals included: it is what the buyer saw.
+It prints one line per open order: paid since the shop opened on 1 December 2026, not fully refunded, and not labelled `Fulfilled` or `Skip`. Use this, not the Stripe connector, which returns buyers' addresses and card details. `shipping` is in cents: 0 is click and collect, anything else is delivery. If it is missing, stop and say so: do not guess. Copy the text exactly, typos and capitals included: it is what the buyer saw. Keep the backslashes it prints in front of `"` and `\`: they belong in the script's string, not on the shirt.
 
 A `partRefund` order still gets cut; mention it, and if it is the whole shipping amount, ask whether the order is now a pickup.
 

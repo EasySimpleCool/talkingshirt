@@ -306,12 +306,13 @@
         });
         // The label's own click would refocus the field without preventScroll.
         box?.addEventListener("click", (e) => { if (e.target !== input) e.preventDefault(); });
-        // English letters, common accents, numbers, spaces and ’ ? ! @ # $ % ^ & * ( ) . , + = _ ` ~ -
+        // English letters, common accents, numbers, spaces and ’ ? ! @ # $ % ^ & * ( ) . , + = _ ` ~ : ; " / \ | < > [ ] { } -
         // only: anything else is stripped as it's typed or pasted, keeping the
-        // caret where it was. A straight apostrophe becomes a curly one. Same
-        // rule as ALLOWED_TEXT in netlify/functions/_shared/constants.js.
-        const DISALLOWED = /[^A-Za-zÀ-ÖØ-öø-ÿ0-9 ’?!@#$%^&*().,+=_`~-]/g;
-        const tidy = (s) => s.normalize("NFC").replaceAll("'", "’").replace(DISALLOWED, "");
+        // caret where it was. Apostrophes become curly and double quotes
+        // straight, whichever the keyboard types. Same rule as
+        // ALLOWED_TEXT in netlify/functions/_shared/constants.js.
+        const DISALLOWED = /[^A-Za-zÀ-ÖØ-öø-ÿ0-9 ’?!@#$%^&*().,+=_`~:;"\/\\|<>[\]{}-]/g;
+        const tidy = (s) => s.normalize("NFC").replace(/['‘]/g, "’").replace(/[“”]/g, '"').replace(DISALLOWED, "");
         input.addEventListener("input", () => {
           const v = input.value;
           const clean = tidy(v);
