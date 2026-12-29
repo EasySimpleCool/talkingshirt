@@ -11,7 +11,7 @@ Written 2026-12-19. Things that can wait. Parked features (design tooling, the a
 ## Site cleanup (judgement calls)
 
 - [x] Old branches: 5 merged local and 7 merged remote deleted. Three unmerged remote branches kept (they hold unique commits): `claude/auto-focus-input-animation-f79uuv`, `claude/remove-emoji-input-xa201l`, `claude/tshirt-positioning-c4z5ew` — delete if you don't want that work.
-- [ ] Make `/` fully static. The home edge function now only sets the price on the button and a failed checkout's notice. The label could live in `index.html` and the notice be read in the page, which removes the edge function and `deno.lock`.
+- [ ] Make `/` fully static. The home edge function now only sets the price on the button and a failed checkout's notice. The label could live in `index.html` and the notice be read in the page, which removes the edge function.
 - [ ] Delete or shrink `docs/tshirt-align.png` (546 KB, a leftover from the PNG shirt; nothing uses it).
 - [x] The GitHub orders log is removed (2026-12-22): Stripe already records each order, and its token had expired unnoticed. What it was for, a Figma gang sheet, is now the `/vinyl-sheet` skill. The Stripe webhook is deleted. Left for you: revoke the old GitHub token, and archive the `talkingshirt-orders` repo.
 - [ ] Keyboard access: nothing on `/` is a Tab stop, so the shop needs a mouse or touch. To bring it back, remove `tabindex="-1"` from the controls in `index.html`, but keep the About switch out of reach while editing.

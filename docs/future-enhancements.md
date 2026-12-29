@@ -20,7 +20,7 @@ Once they're deleted from `main` they exist only on that branch. The branch is l
 - `scripts/icons.mjs`: the icon sprite is no longer written into `.storybook/preview-body.html`.
 - `netlify.toml`: removed the `/rebuild.html` to `/storybook/` redirect. The deploy no longer builds or publishes `/storybook/`, so old links to it now 404.
 - `README.md` and `docs/icons.md`: removed the Storybook sections and references.
-- Left alone on purpose: the `.gitignore` lines for Storybook and design-audit output, and `deno.lock` (it still lists the old dev dependencies and regenerates itself).
+- Left alone on purpose: the `.gitignore` lines for Storybook and design-audit output, and `deno.lock` (since removed and ignored: the edge function downloads no packages, so it locked nothing).
 
 ### Bringing it back
 
