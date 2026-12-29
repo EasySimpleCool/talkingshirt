@@ -13,7 +13,7 @@ export function sanitiseCustomText(rawText) {
     return { ok: false, error: "Custom text is required" };
   }
   if (!ALLOWED_TEXT.test(text)) {
-    return { ok: false, error: "Custom text can only use English letters, numbers, spaces and ’ ? ! @ # $ % ^ & * ( ) . , -" };
+    return { ok: false, error: "Custom text can only use English letters, numbers, spaces and ’ ? ! @ # $ % ^ & * ( ) . , + = _ ` ~ -" };
   }
   if (text.length < MIN_TEXT_LENGTH) {
     return { ok: false, error: "Custom text is too short" };
