@@ -9,7 +9,7 @@ const EDGE = (MAT - CUT) / 2;
 const GAP = 10 * MM;
 const FONT = 25 * MM; // PRINT_W / 8 in public/js/order-shirt.js: 8em across a 20 cm print
 const PAD = 60;
-const MAX_WIDTH = 8 * FONT; // the site squeezes a wider word into the print box, so this does too
+const MAX_WIDTH = 8 * FONT; // the site shrinks a wider word to fit the print, keeping the letters' shape, so this does too
 
 for (const o of ORDERS) {
   if (!/^pi_\w+$/.test(o.id) || !o.size || !Number.isInteger(o.shipping) || !Number.isInteger(o.created) || !/^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ’?!@#$%^&*().,+=_`~:;"\/\\|<>[\]{}-]+$/.test(o.text ?? "")) throw new Error(`Bad order: ${JSON.stringify(o)}`);
@@ -90,12 +90,12 @@ try {
     const orders = todo.filter((o) => monthPaid(o) === month);
     const words = orders.map((order) => {
       const text = label(run, order.text, FONT, bold);
-      const squeeze = Math.min(1, MAX_WIDTH / text.width);
+      const fit = Math.min(1, MAX_WIDTH / text.width);
       // Union first: letters are drawn from overlapping shapes, and a cutter would cut the overlaps.
       const shape = figma.flatten([figma.union([text], run)], run);
       shape.fills = ink;
       shape.name = `${order.text} (${order.size}) ${order.id}`; // the ID is how later runs know it is done
-      if (squeeze < 1) shape.resize(shape.width * squeeze, shape.height);
+      if (fit < 1) shape.resize(shape.width * fit, shape.height * fit);
       return { order, shape, w: shape.width, h: shape.height };
     }).sort((a, b) => collect(a.order) - collect(b.order) || b.w - a.w);
 

@@ -33,10 +33,15 @@ export function springTo(x, v, goal, rate, dt) {
   return [goal + (c1 + c2 * dt) * e, (c2 - rate * (c1 + c2 * dt)) * e];
 }
 
+// How much to shrink a word `textWidth` wide so it fits `width`: 1 if it already does. The whole word gets
+// smaller, so the letters keep their shape: never squeeze them narrower. The cut sheet does the same
+// (.claude/skills/vinyl-sheet/sheet.js), so the shirt prints as shown.
+export function fitScale(textWidth, width) {
+  return Math.min(1, width / (textWidth || 1));
+}
+
 // The caret x within the text canvas: the word is centred, so start at its left edge and advance by the
-// width of the text before the caret. `measure` is a width function (ctx.measureText(s).width). shortcut:
-// a word wider than the canvas is squeezed by fillText's maxWidth but measured unsqueezed, so the caret
-// drifts on an over-long word; widen the canvas if the character limit grows.
+// width of the text before the caret. `measure` is a width function (ctx.measureText(s).width).
 export function caretX(measure, value, caretIndex, width) {
   const i = Math.max(0, Math.min(caretIndex, value.length));
   return (width - measure(value)) / 2 + measure(value.slice(0, i));

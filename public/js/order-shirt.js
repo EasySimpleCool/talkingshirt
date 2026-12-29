@@ -15,10 +15,12 @@ import { createCloth } from "/js/cloth.js";
 import { joinSeams, seamProblems, syncRender } from "/js/clo-shirt.js";
 import { thickenShirt } from "/js/shirt-thickness.js";
 import { smoothShirt } from "/js/shirt-shell.js";
-import { caretX, springTo, turnGoal, viewOffset } from "/js/order-text.js";
+import { caretX, fitScale, springTo, turnGoal, viewOffset } from "/js/order-text.js";
 
 const CHEST_FROM_TOP = 0.24; // the chest row, as a fraction of the shirt's height (where the decal sits)
 const PRINT_W = 0.20; // the print box on the model, metres
+const PRINT_PX = 2048; // the print box's width on the text canvas
+const PRINT_BLEED = 1.125; // the text canvas is this much bigger than the print box, so a word that fills the print still has clear pixels around it; without them its edge smears across the shirt
 // Where the shirt sits in its square canvas, mirroring landing.css so the drawn word lands on the
 // invisible input: the chest row 27% down, the print box 22% of the width.
 const CHEST_FROM_TOP_SCREEN = 0.27;
@@ -170,7 +172,7 @@ export function createShirtView(canvas, frame) {
   const resized = () => { if (syncView()) renderer.render(scene, camera); follow(); };
 
   // The text canvas, drawn onto the chest decal. 8em across the print box, like the page's chest text.
-  const cv = Object.assign(document.createElement("canvas"), { width: 2048, height: 512 });
+  const cv = Object.assign(document.createElement("canvas"), { width: PRINT_PX * PRINT_BLEED, height: PRINT_PX / 4 * PRINT_BLEED });
   const g = cv.getContext("2d");
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -180,22 +182,24 @@ export function createShirtView(canvas, frame) {
 
   let value = "", caretIndex = null, placeholder = "", caretOn = true, blink = 0, breath = 0;
   let print = null; // the word's material, once the model has loaded
-  const font = () => { g.font = `700 ${cv.width / 8}px Inter, sans-serif`; };
+  const font = (size) => { g.font = `700 ${size}px Inter, sans-serif`; };
   const draw = () => {
     g.clearRect(0, 0, cv.width, cv.height);
-    font();
     g.textAlign = "left";
     g.textBaseline = "middle";
     const showPlaceholder = !value && placeholder;
     const text = showPlaceholder ? placeholder : value;
-    const startX = (cv.width - g.measureText(text).width) / 2;
+    const measure = (s) => g.measureText(s).width;
+    // A word too wide for the print gets smaller to fit, and the caret with it.
+    font(PRINT_PX / 8);
+    const size = PRINT_PX / 8 * fitScale(measure(text), PRINT_PX);
+    font(size);
     g.fillStyle = showPlaceholder ? dim : ink;
-    g.fillText(text, startX, cv.height / 2, cv.width);
+    g.fillText(text, caretX(measure, text, 0, cv.width), cv.height / 2);
     if (caretIndex != null && caretOn) {
-      const x = showPlaceholder ? cv.width / 2 : caretX((s) => g.measureText(s).width, value, caretIndex, cv.width);
-      const h = cv.width / 8;
+      const x = showPlaceholder ? cv.width / 2 : caretX(measure, value, caretIndex, cv.width);
       g.fillStyle = ink;
-      g.fillRect(Math.round(x), cv.height / 2 - h / 2, Math.max(2, Math.round(cv.width / 400)), h);
+      g.fillRect(Math.round(x), cv.height / 2 - size / 2, Math.max(2, Math.round(PRINT_PX / 400)), size);
     }
     tex.needsUpdate = true;
     requestRender();
@@ -311,7 +315,7 @@ export function createShirtView(canvas, frame) {
     // word rides the cloth. UVs are a flat projection of the rest pose; the text canvas is clear at its
     // edges, so the ragged triangle border never shows.
     chestY = top - CHEST_FROM_TOP * H;
-    const PRINT_H = PRINT_W * cv.height / cv.width;
+    const PRINT_H = PRINT_W / 4;
     const MARGIN = 0.04;
     const decalIndex = [];
     for (let t = 0; t < geo.index.count; t += 3) {
@@ -325,8 +329,8 @@ export function createShirtView(canvas, frame) {
     const renderCount = renderRest.length / 3; // render mesh (unwelded) vertex count, not the sim's
     const uv = new Float32Array(renderCount * 2);
     for (let i = 0; i < renderCount; i++) {
-      uv[i * 2] = renderRest[i * 3] / PRINT_W + 0.5;
-      uv[i * 2 + 1] = (renderRest[i * 3 + 1] - chestY) / PRINT_H + 0.5;
+      uv[i * 2] = renderRest[i * 3] / (PRINT_W * PRINT_BLEED) + 0.5;
+      uv[i * 2 + 1] = (renderRest[i * 3 + 1] - chestY) / (PRINT_H * PRINT_BLEED) + 0.5;
     }
     const decalGeo = new THREE.BufferGeometry();
     decalGeo.setAttribute("position", pos);

@@ -1,4 +1,4 @@
-/* Landing-only intro. JS types "Talk some sh*rt" directly into the
+/* Landing-only intro. JS types "Talk yo sh*rt" directly into the
    chest input's value, deletes it, then sets the "Tap"
    placeholder and focuses the input on desktop. There is no overlay —
    the input IS the typewriter at every phase. Stage classes
@@ -85,7 +85,7 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
   --chest-top: 0.27;
   --chest-left: 50%;
   --chest-width: 22%;
-  /* Print box (22% of shirt) = 8em, so the 15-char intro phrase fills it.
+  /* Print box (22% of shirt) = 8em, about 15 characters.
      In cqw of .tshirt-container so the text scales with the zoom. */
   --chest-font-size: 2.75cqw;
 }
@@ -206,7 +206,7 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
 
 /* --------------------------- Chest input ---------------------------
    The input IS the shirt text — no overlay, no mirror. JS drives the
-   typewriter by writing to .value. Starts fg (black) so "Talk some
+   typewriter by writing to .value. Starts fg (black) so "Talk yo
    sh*rt" is readable on the page bg; the drawn word takes over at
    intro-done. */
 .chest-text-container {
@@ -450,9 +450,11 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
 }
 
 /* .is-moving (the inline script) runs from the tap until the keyboard has settled and the shirt has landed.
-   The controls, header and footer leave as it starts and come in when it ends. */
-.stage.intro-done:not(.is-zoomed-out, .is-moving):has(.chest-text:focus) .char-count,
-.stage.intro-done:not(.is-zoomed-out, .is-moving):has(.chest-text:focus:not(:placeholder-shown)) .clear-text,
+   The controls, header and footer leave as it starts and come in when it ends. .is-editing (syncShirt)
+   is edit mode, Ready and Edit, once landed. Don't use :focus here: switching windows drops it while still
+   in edit mode. */
+.stage.is-editing .char-count,
+.stage.is-editing:has(.chest-text:not(:placeholder-shown)) .clear-text,
 .stage.is-zoomed-out:not(.is-moving) .edit-toggle {
   opacity: 1;
   visibility: visible;
@@ -462,7 +464,7 @@ body:has(.stage.is-zoomed-out:not(.is-moving)) {
 /* Leaving Edit for Preview: snap the count + clear out at once, before the keyboard closes and the shirt
    zooms away beneath them. :valid is the word that can go to Preview; Back still fades. The pencil fades in
    once the zoom lands (rule above). */
-.stage:is(.is-zoomed-out, :has(.chest-text:valid:not(:focus))) :is(.char-count, .clear-text) {
+.stage:not(.is-editing):is(.is-zoomed-out, :has(.chest-text:valid)) :is(.char-count, .clear-text) {
   opacity: 0;
   visibility: hidden;
   transition-duration: 0s;

@@ -35,11 +35,11 @@ This is a **deliberate, documented exception — not a violation.** Do not refac
 |---|---|
 | **Intro** | The typewriter, then the whole shirt fades in small and zooms in, before it can be used |
 | **Prompt** | Zoomed in, "Tap", not focused. Touch only: desktop keeps the field focused until there's a word to preview, so it starts in Ready |
-| **Ready** | Zoomed in and focused, nothing typed: only the caret and the count |
+| **Ready** | Zoomed in and focused, nothing typed: the caret, the count and the hints (`HINTS` in `public/index.html`), example words typing and deleting until the user types |
 | **Edit** | Zoomed in and focused, something typed |
 | **Preview** | Zoomed out, with the header, footer and pencil (`.is-zoomed-out`) |
 
-Moves: **Start** (Prompt → Ready), **Back** (Ready → Prompt), **Done** (Edit → Preview), **Change** (Preview → Edit). Typing or clearing switches Ready and Edit with no move. A word that is too short to order goes back to Prompt instead of Preview (desktop stays in Edit). The caret and the count always show together.
+Moves: **Start** (Prompt → Ready), **Back** (Ready → Prompt), **Done** (Edit → Preview), **Change** (Preview → Edit). Typing or clearing switches Ready and Edit with no move. A word that is too short to order goes back to Prompt instead of Preview (desktop stays in Edit). The count shows all through Ready and Edit once the shirt has landed (`.is-editing`, set in `syncShirt`; never `:focus`, which switching windows drops), and the clear button once something is typed. The caret also needs the field active. On desktop the field can't be left until there's a word to preview (a press outside, Tab and Enter all keep it), and switching to another window and back is not a move. Nothing on the page is a Tab stop (every control has `tabindex="-1"`), Quincey's choice: give new controls the same.
 
 Every move runs in three beats, the same in every browser: **keyboard, shirt, controls** (`keyboardSettled`, then `move` in `public/index.html`). `.is-moving` is on until the shirt lands; the old controls leave as it starts, the new ones enter when it ends. iOS only opens the keyboard inside the tap, so nothing can run before it.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TURN, caretX, springTo, turnGoal, viewOffset } from "../public/js/order-text.js";
+import { MAX_TURN, caretX, fitScale, springTo, turnGoal, viewOffset } from "../public/js/order-text.js";
 
 describe("springTo", () => {
   // Run the spring from rest at 1 toward 0 and return every [x, v] along the way.
@@ -60,6 +60,15 @@ describe("viewOffset", () => {
 
 // A fake measurer: every character is 10 wide (like a monospace font), so widths are easy to reason about.
 const mono = (s) => s.length * 10;
+
+describe("fitScale", () => {
+  it("shrinks only a word wider than the print, to exactly its width", () => {
+    expect(fitScale(200, 100)).toBe(0.5);
+    expect(fitScale(100, 100)).toBe(1);
+    expect(fitScale(40, 100)).toBe(1); // a short word is never blown up
+    expect(fitScale(0, 100)).toBe(1); // an empty field
+  });
+});
 
 describe("caretX", () => {
   it("places the caret from the centred word's left edge", () => {

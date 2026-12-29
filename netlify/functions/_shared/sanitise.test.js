@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { sanitiseCustomText } from "./sanitise.js";
 
 describe("sanitiseCustomText", () => {
-  it("trims and accepts 2 to 12 characters", () => {
+  it("trims and accepts 2 to 15 characters", () => {
     expect(sanitiseCustomText("  ab  ")).toEqual({ ok: true, text: "ab" });
-    expect(sanitiseCustomText("123456789012").ok).toBe(true);
+    expect(sanitiseCustomText("123456789012345").ok).toBe(true);
   });
 
   it("rejects empty, too short and too long text", () => {
-    for (const bad of [undefined, "", "   ", "a", " a ", "1234567890123"]) {
+    for (const bad of [undefined, "", "   ", "a", " a ", "1234567890123456"]) {
       expect(sanitiseCustomText(bad).ok).toBe(false);
     }
   });

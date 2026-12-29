@@ -102,10 +102,20 @@
           }
           pin();
         };
+        // Switching to another window or app and back blurs and refocuses the field, but it stays the page's
+        // active element. On desktop that isn't a move: whatever state the shirt is in, it stays there.
+        let away = false;
+        const switching = (e) => {
+          const was = away;
+          away = !touch && e.type === "blur" && document.activeElement === e.target;
+          return away || (was && e.type === "focus");
+        };
         // Capture, so it is set before the field's own focus and blur handlers run.
         for (const type of ["focus", "blur"]) {
           document.addEventListener(type, (e) => {
-            if (e.target.matches?.(".chest-text")) keyboardSettled = settle(type === "focus");
+            if (!e.target.matches?.(".chest-text")) return;
+            if (switching(e)) e.stopImmediatePropagation(); // the field's own handlers never hear of it
+            else keyboardSettled = settle(type === "focus");
           }, true);
         }
         // Chrome/Edge: the keyboard overlays the page without moving it and
@@ -121,7 +131,7 @@
       }
     </script>
     <script type="module">
-      // Intro typewriter: types "Talk some sh*rt" into the chest input,
+      // Intro typewriter: types "Talk yo sh*rt" into the chest input,
       // deletes it, fades the whole shirt in small, zooms in, sets the
       // placeholder and focuses the input on desktop.
       document.addEventListener("DOMContentLoaded", async () => {
@@ -146,27 +156,61 @@
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         // Mouse/trackpad devices get a field that's already focused, so no need to ask for a click.
         const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
-        // Placeholder: "Tap" on touch until the field is focused; desktop only ever
-        // shows the caret. A failed checkout's notice (data-notice, set by the home
-        // edge function) replaces it, and stays on desktop while focused, as that
-        // field is focused for you.
+        const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // Placeholder: "Tap" on touch until the field is focused; desktop has none.
+        // A focused empty field shows the hints below. A failed checkout's notice (data-notice, set by the
+        // home edge function) replaces either, and stays on desktop while focused, as
+        // that field is focused for you.
         const notice = stage.dataset.notice;
         const idle = notice || (desktop ? " " : "Tap");
         const label = () => (!desktop && document.activeElement === input ? " " : idle);
 
-        // Push the input's state onto the shirt: the word always, a blinking caret only while zoomed in
-        // and focused, from when the shirt has landed. That is also when the count shows (landing.css): the
-        // two always go together. Before the intro hands over, the DOM input is still the visible text and
+        // Ready (an empty field waiting for a word): the shirt types and deletes these words in turn, looking
+        // just like typed ones (counted too), until the user types. They are only drawn: the input stays
+        // empty, so a hint can't be ordered. With reduced motion the first one just sits there. On touch
+        // they wait for the tap and for the shirt to land (move, below); until then "Tap" shows.
+        const phrase = "Talk yo sh*rt"; // the intro types it too
+        const HINTS = [phrase, "Him", "Happy", "Knows judo well", "F*CK I.C.E"];
+        let hint = "", hintRun = 0;
+        const showHints = async () => {
+          const run = ++hintRun; // a newer call (any typing) ends this one
+          const show = async (text, ms) => {
+            if (run !== hintRun) return;
+            hint = text;
+            syncShirt();
+            showCount();
+            await sleep(ms);
+          };
+          show("", 0);
+          const ready = desktop ? !notice : document.activeElement === input && !stage.classList.contains("is-moving");
+          if (!ready || input.value || stage.classList.contains("no-webgl")) return; // no shirt to draw them on
+          if (calm) return show(HINTS[0], 0);
+          await sleep(1000); // just the caret first, so clearing a word leaves a moment to type the next
+          for (let i = 0; run === hintRun; i = (i + 1) % HINTS.length) {
+            const word = HINTS[i];
+            for (let n = 1; n < word.length; n++) await show(word.slice(0, n), 80);
+            await show(word, 1800);
+            for (let n = word.length - 1; n > 0; n--) await show(word.slice(0, n), 40);
+            await show("", 500);
+          }
+        };
+
+        // Push the input's state onto the shirt. .is-editing is edit mode (Ready and Edit) once the shirt has
+        // landed: the count shows all through it, and the clear button once something is typed (landing.css).
+        // On desktop that is whenever the shirt is zoomed in, focused or not; on touch, unfocused is Prompt.
+        // The caret also needs the field active, as it says where typing goes. Before the intro hands over, the DOM input is still the visible text and
         // the shirt stays blank.
         const syncShirt = () => {
           if (!live) return;
           const editing = stage.classList.contains("intro-done")
             && !stage.classList.contains("is-zoomed-out")
             && !stage.classList.contains("is-moving")
-            && document.activeElement === input;
+            && (desktop || document.activeElement === input);
+          stage.classList.toggle("is-editing", editing);
           // Prompt on touch: "Tap" breathes to invite the tap.
           const inviting = !desktop && !input.value && label() === "Tap";
-          view?.setText(input.value, editing ? input.selectionStart : null, label(), inviting);
+          const caret = input.value ? input.selectionStart : hint.length;
+          view?.setText(input.value || hint, editing && document.activeElement === input ? caret : null, label(), inviting);
         };
         document.addEventListener("selectionchange", () => { if (document.activeElement === input) syncShirt(); });
         // The shirt shows one caret, never a selection. Collapse any range (double-click, Ctrl+A,
@@ -209,6 +253,7 @@
           const run = keyboardSettled;
           stage.classList.add("is-moving");
           syncShirt(); // after is-moving, so the caret waits for the shirt
+          if (!desktop) showHints(); // clears them: they wait for the shirt too
           await run;
           if (run !== keyboardSettled) return; // a newer move took over
           const preview = e.type === "blur" && stage.classList.contains("intro-done") && input.validity.valid;
@@ -218,7 +263,8 @@
           await Promise.allSettled(container.getAnimations().map((a) => a.finished));
           if (run !== keyboardSettled) return;
           stage.classList.remove("is-moving");
-          syncShirt(); // the caret comes in with the count
+          syncShirt(); // the count and caret come in
+          if (!desktop) showHints();
         };
         // Preview only: drag sideways to turn the shirt, up to 45° either way so its back never shows
         // (order-text.js); it swings back to face front on release. A press on the word, the pencil or
@@ -272,8 +318,8 @@
           return w.findIndex((_, k) => k === v.length || dx < (w[k] + w[k + 1]) / 2);
         };
         document.querySelector(".edit-toggle")?.addEventListener("click", () => edit());
-        // Desktop: with no word to preview yet, a press outside the field keeps it focused (or focuses it
-        // again after Tab), so the caret and count stay. Touch lets go, to close the keyboard.
+        // Desktop: with no word to preview yet, a press outside the field keeps it focused (Tab and Enter
+        // do too, below), so typing always lands in it. Touch lets go, to close the keyboard.
         if (desktop) stage.addEventListener("mousedown", (e) => {
           if (!live || input.validity.valid || e.target === input) return;
           e.preventDefault();
@@ -326,16 +372,16 @@
         // from maxlength, so it lives in one place on the page.
         const count = document.querySelector(".char-count");
         const showCount = () => {
-          count.textContent = `${String(input.value.length).padStart(2, "0")} / ${input.maxLength}`;
+          count.textContent = `${String((input.value || hint).length).padStart(2, "0")} / ${input.maxLength}`;
         };
-        input.addEventListener("input", showCount);
-        input.addEventListener("input", syncShirt); // redraw the word on the shirt after the filter
+        input.addEventListener("input", showHints); // drops the hint, then redraws the word and the count
         showCount();
         // Both desktop and mobile position the count/clear 24px off the text (see landing.css), so both need its height.
         new ResizeObserver(() => stage.style.setProperty("--chest-text-height", `${input.offsetHeight}px`)).observe(input);
         // Enter / mobile "Done" blurs the field (see the blur handler above); ordering is the Order button's job.
         input.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!desktop || input.validity.valid) input.blur(); }
+          // Tab does the same on desktop. Nothing on this page is a Tab stop: every control is tabindex -1, by choice.
+          if ((e.key === "Enter" || (e.key === "Tab" && desktop)) && !e.isComposing) { e.preventDefault(); if (!desktop || input.validity.valid) input.blur(); }
           if ((e.ctrlKey || e.metaKey) && (e.key === "a" || e.key === "A")) e.preventDefault(); // no select-all (one caret only)
         });
         // A double tap on Order would open two Stripe checkouts, and the first
@@ -347,16 +393,16 @@
           ordering = true;
         });
         addEventListener("pageshow", () => { ordering = false; });
-        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        if (calm) {
           await shirtReady.catch(() => {}); // same shirt-ready gate, then snap straight to the end state
           stage.classList.add("intro-reveal", "intro-done");
           if (desktop) input.focus({ preventScroll: true });
           input.placeholder = label();
           live = true;
           syncShirt();
+          showHints();
           return;
         }
-        const phrase = "Talk some sh*rt";
         const charMs = 30;
         // The intro starts small with the shirt hidden and its chest on the centre, where the phrase is typed
         // (at its own, bigger size: landing.css). .is-moving keeps the header, footer and pencil out.
@@ -385,6 +431,7 @@
         // Hand over to the shirt: the DOM text goes invisible (landing.css) and the word is drawn on the model.
         live = true;
         syncShirt();
+        showHints();
       });
     </script>
   </head>
@@ -406,6 +453,7 @@
       type="checkbox"
       id="aboutOpen"
       class="about-toggle"
+      tabindex="-1"
       aria-label="Toggle About panel"
     />
 
@@ -413,7 +461,7 @@
       <div data-container>
         <div data-row data-justify="between">
           <div class="header__start">
-            <a class="logo" href="/" aria-label="TalkingSh*rt home">
+            <a class="logo" href="/" tabindex="-1" aria-label="TalkingSh*rt home">
               <span class="logo__img" aria-hidden="true"></span>
             </a>
             <span class="header__title type-medium" aria-hidden="true">About</span>
@@ -502,7 +550,7 @@
                 type="text"
                 class="chest-text"
                 name="text"
-                maxlength="12"
+                maxlength="15"
                 pattern="\s*\S.*\S\s*"
                 title="At least 2 characters"
                 enterkeyhint="done"
@@ -518,14 +566,12 @@
         </div>
         <!-- Editing: a character count above the text and a clear button
              below it, on the shirt. Preview: a pencil where the clear button
-             was. Icon only, so just the icon-text__icon half of IconText.
-             The clear button is pointer-only (tabindex -1): Tab would move
-             focus onto it as the field blurs into preview. -->
+             was. Icon only, so just the icon-text__icon half of IconText. -->
         <span class="char-count type-small" aria-hidden="true"></span>
         <button class="clear-text" type="button" tabindex="-1" aria-label="Clear text">
           <svg class="icon-text__icon" aria-hidden="true"><use href="#icon-close" /></svg>
         </button>
-        <button class="edit-toggle" type="button" aria-label="Edit text">
+        <button class="edit-toggle" type="button" tabindex="-1" aria-label="Edit text">
           <svg class="icon-text__icon" aria-hidden="true"><use href="#icon-pencil" /></svg>
         </button>
       </div>
@@ -540,7 +586,7 @@
                      which mirrors the currently-selected option via
                      :has(option:checked). -->
                 <span class="size-select-text type-medium" aria-hidden="true"></span>
-                <select class="size-select-native" name="size" aria-label="Size">
+                <select class="size-select-native" name="size" tabindex="-1" aria-label="Size">
                   <option value="Small">Small</option>
                   <option value="Medium">Medium</option>
                   <option value="Large" selected>Large</option>
@@ -552,7 +598,7 @@
                 <span data-row data-gap="xs">
                   <!--STOCK_LEFT-->
                   <span class="button-wrap">
-                    <button class="button type-medium" type="submit">
+                    <button class="button type-medium" type="submit" tabindex="-1">
                       Order | $23
                     </button>
                   </span>
