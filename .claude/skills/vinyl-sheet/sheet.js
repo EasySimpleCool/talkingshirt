@@ -12,7 +12,7 @@ const PAD = 60;
 const MAX_WIDTH = 8 * FONT; // the site squeezes a wider word into the print box, so this does too
 
 for (const o of ORDERS) {
-  if (!/^pi_\w+$/.test(o.id) || !o.size || !Number.isInteger(o.shipping) || !Number.isInteger(o.created) || !/^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ’?!.,&-]+$/.test(o.text ?? "")) throw new Error(`Bad order: ${JSON.stringify(o)}`);
+  if (!/^pi_\w+$/.test(o.id) || !o.size || !Number.isInteger(o.shipping) || !Number.isInteger(o.created) || !/^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ’?!.,&*-]+$/.test(o.text ?? "")) throw new Error(`Bad order: ${JSON.stringify(o)}`);
 }
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // Figma has no time zones. Melbourne is UTC+11 from 2am on the first Sunday in October to the first in April, else UTC+10.

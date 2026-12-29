@@ -20,7 +20,7 @@ describe("sanitiseCustomText", () => {
   });
 
   it("allows everyday punctuation and makes apostrophes curly", () => {
-    for (const ok of ["you ok?", "no.", "no, you", "hi!!", "mum & dad", "x-y-z", "?!"]) {
+    for (const ok of ["you ok?", "no.", "no, you", "hi!!", "mum & dad", "x-y-z", "?!", "sh*t happens", "*sigh*"]) {
       expect(sanitiseCustomText(ok)).toEqual({ ok: true, text: ok });
     }
     expect(sanitiseCustomText("don't")).toEqual({ ok: true, text: "don’t" });
@@ -38,7 +38,7 @@ describe("sanitiseCustomText", () => {
   });
 
   it("rejects emoji and every other symbol", () => {
-    for (const bad of ["hi 😀", "👍🏽 ok", "🇦🇺 aus", "I ❤️ it", "1️⃣ one", "#123", "© me", "a*b*c", "a@b", "a/b", "a×b", "a÷b", "<b>", 'say "hi"', "a\\b", "a_b", "hi\u200b", "a\nb"]) {
+    for (const bad of ["hi 😀", "👍🏽 ok", "🇦🇺 aus", "I ❤️ it", "1️⃣ one", "#123", "© me", "a@b", "a/b", "a×b", "a÷b", "<b>", 'say "hi"', "a\\b", "a_b", "hi\u200b", "a\nb"]) {
       expect(sanitiseCustomText(bad).ok).toBe(false);
     }
   });

@@ -1,8 +1,8 @@
 export const MIN_TEXT_LENGTH = 2; // keep in sync with the pattern on .chest-text in index.html
 export const MAX_TEXT_LENGTH = 12;
-// English letters, the common accented ones (é, ñ, ü), numbers, spaces and ’ ? ! . , & -
+// English letters, the common accented ones (é, ñ, ü), numbers, spaces and ’ ? ! . , & * -
 // Keep in sync with DISALLOWED in public/index.html and the order check in .claude/skills/vinyl-sheet/sheet.js.
-export const ALLOWED_TEXT = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ’?!.,&-]+$/;
+export const ALLOWED_TEXT = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ’?!.,&*-]+$/;
 export const ALLOWED_SIZES = new Set(["Small", "Medium", "Large", "XLarge", "XXLarge"]);
 export const UNIT_AMOUNT_CENTS = 2300;
 export const SHIPPING_AMOUNT_CENTS = 1000;
