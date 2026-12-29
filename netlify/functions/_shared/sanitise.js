@@ -1,18 +1,19 @@
 import { ALLOWED_TEXT, MAX_TEXT_LENGTH, MIN_TEXT_LENGTH } from "./constants.js";
 
 /**
- * Trim and validate custom chest text from checkout payload.
+ * Trim and validate custom chest text from checkout payload. Straight
+ * apostrophes become curly, so every shirt prints the same one.
  * @param {unknown} rawText
  * @returns {{ ok: true, text: string } | { ok: false, error: string }}
  */
 export function sanitiseCustomText(rawText) {
-  const text = typeof rawText === "string" ? rawText.trim() : "";
+  const text = typeof rawText === "string" ? rawText.normalize("NFC").replaceAll("'", "’").trim() : "";
 
   if (text.length === 0) {
     return { ok: false, error: "Custom text is required" };
   }
   if (!ALLOWED_TEXT.test(text)) {
-    return { ok: false, error: "Custom text can only use letters, numbers and spaces" };
+    return { ok: false, error: "Custom text can only use English letters, numbers, spaces and ’ ? ! . , & -" };
   }
   if (text.length < MIN_TEXT_LENGTH) {
     return { ok: false, error: "Custom text is too short" };

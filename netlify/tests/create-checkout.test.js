@@ -105,7 +105,9 @@ describe("create-checkout", () => {
     expect(page).toContain(`maxlength="${MAX_TEXT_LENGTH}"`);
     // ALLOWED_TEXT is ^[class]+$; the page strips anything outside the same class.
     const cls = ALLOWED_TEXT.source.match(/^\^\[(.+)\]\+\$$/)[1];
-    expect(page).toContain(`const DISALLOWED = /[^${cls}]/gu;`);
+    expect(page).toContain(`const DISALLOWED = /[^${cls}]/g;`);
+    const sheet = readFileSync(new URL("../../.claude/skills/vinyl-sheet/sheet.js", import.meta.url), "utf8");
+    expect(sheet).toContain(`!${ALLOWED_TEXT}.test(o.text`);
   });
 
   it("declares its path as a string literal, which is all Netlify reads from the config", () => {
